@@ -12,6 +12,8 @@ tonic = "0.12.3"
 
 # detee-shared = { git = "ssh://git@gitea.detee.cloud/noormohammedb/detee-shared" }
 detee-shared = { path = "../detee-shared" }
+chrono = "0.4.39"
+reqwest = "0.12.12"
 
 [build-dependencies]
 tonic-build = "0.12.3"
