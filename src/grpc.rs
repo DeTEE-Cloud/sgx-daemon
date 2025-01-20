@@ -1,27 +1,32 @@
+use std::sync::Arc;
 use std::{net::SocketAddr, str::FromStr};
-
+use tokio::sync::RwLock;
 use tonic::transport::Server;
 
 use detee_shared::pb::daemon::daemon_service_server::{
     DaemonService as DaemonServicePB, DaemonServiceServer as DaemonServiceServerPB,
 };
-
 use detee_shared::pb::daemon::NewContainerRes;
 use detee_shared::pb::shared::Container;
-pub struct DaemonServer {}
+
+use crate::DaemonState;
+
+#[derive(Debug, Clone)]
+pub struct DaemonServer {
+    pub data: Arc<RwLock<DaemonState>>,
+}
 
 impl DaemonServer {
-    pub fn new() -> Self {
-        Self {}
+    pub fn new(data: Arc<RwLock<DaemonState>>) -> Self {
+        Self { data }
     }
 
     pub async fn start(&self) -> Result<(), Box<dyn std::error::Error>> {
         let port: String = std::env::var("PORT").unwrap_or_else(|_| "33400".to_string());
 
-        let data = Self {};
         let addr = SocketAddr::from_str(format!("0.0.0.0:{port}").as_str())?;
 
-        let daemon_server = DaemonServiceServerPB::new(data);
+        let daemon_server = DaemonServiceServerPB::new(DaemonServer::new(self.data.clone()));
 
         println!("Listening on {}", addr);
 
