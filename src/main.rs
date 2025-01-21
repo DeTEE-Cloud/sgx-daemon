@@ -1,14 +1,12 @@
-mod grpc;
+pub mod data;
+pub mod grpc;
+pub mod package;
 
+pub use data::DaemonState;
 use std::sync::Arc;
 
 use grpc::DaemonServer;
 use tokio::sync::RwLock;
-
-#[derive(Debug, Default)]
-pub struct DaemonState {
-    pub containers: Vec<String>,
-}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

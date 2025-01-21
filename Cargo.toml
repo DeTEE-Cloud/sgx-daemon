@@ -10,12 +10,13 @@ prost-types = "0.13.4"
 tokio = { version = "1.43.0", features = ["macros", "rt-multi-thread", "fs"] }
 tonic = "0.12.3"
 
-# detee-shared = { git = "ssh://git@gitea.detee.cloud/noormohammedb/detee-shared" }
-detee-shared = { path = "../detee-shared" }
+detee-shared = { git = "ssh://git@gitea.detee.cloud/noormohammedb/detee-shared" }
+# detee-shared = { path = "../detee-shared" }
 chrono = "0.4.39"
 reqwest = "0.12.12"
 flate2 = "1.0.35"
 tar = "0.4.43"
+anyhow = "1.0.95"
 
 [build-dependencies]
 tonic-build = "0.12.3"
