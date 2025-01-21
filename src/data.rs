@@ -31,7 +31,9 @@ impl DaemonState {
         req_data: ContainerConfig,
         unarchive_dir: String,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        deploy_enclave(&unarchive_dir).await?;
+        let publishing_ports = req_data.resource.clone().unwrap().port;
+
+        deploy_enclave(&unarchive_dir, publishing_ports).await?;
 
         let container = Container {
             id: "123".to_string(),

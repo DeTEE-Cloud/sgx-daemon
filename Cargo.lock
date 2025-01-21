@@ -305,6 +305,7 @@ dependencies = [
  "flate2",
  "prost",
  "prost-types",
+ "rand",
  "reqwest",
  "tar",
  "tokio",
@@ -315,7 +316,6 @@ dependencies = [
 [[package]]
 name = "detee-shared"
 version = "0.1.0"
-source = "git+ssh://git@gitea.detee.cloud/noormohammedb/detee-shared#358c2d84ca092cad5df69ac19cc6acbfb85ee8d7"
 dependencies = [
  "base64",
  "prost",
