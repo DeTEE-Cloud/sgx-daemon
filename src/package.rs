@@ -45,7 +45,7 @@ pub async fn deploy_enclave(
     // enclave_name: String,
     publishing_ports: Vec<u32>,
     // ...
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<Vec<(u16, u16)>, Box<dyn std::error::Error>> {
     let port_map = prepare_port_map(publishing_ports).await;
 
     let port_maping_string = port_map
@@ -56,7 +56,9 @@ pub async fn deploy_enclave(
 
     println!("Deploying enclave: {:?}", enclave_path);
     let docker_deploy_str = format!(
-        "docker run -v {enclave_path}/enclave_packager:/enclave_packager --device /dev/sgx/enclave --device /dev/sgx/provision {port_maping_string} noormohammedb/occlum-enclave:v1");
+        r#"docker run -v {enclave_path}/enclave_packager:/enclave_packager --device /dev/sgx/enclave \
+        --device /dev/sgx/provision {port_maping_string} noormohammedb/occlum-enclave:v1"#
+    );
 
     println!("{}", &docker_deploy_str);
 
@@ -65,7 +67,7 @@ pub async fn deploy_enclave(
         .arg(docker_deploy_str)
         .spawn()?;
 
-    Ok(())
+    Ok(port_map)
 }
 
 pub async fn download_file(url: &str, file_path: &Path) -> Result<(), Box<dyn std::error::Error>> {

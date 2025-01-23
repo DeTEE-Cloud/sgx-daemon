@@ -18,6 +18,7 @@ pub struct Container {
     pub status: String,
     pub admin: String,
     pub container_resource: ResourceConfig,
+    pub mapped_ports: Vec<(u16, u16)>,
 }
 
 impl DaemonState {
@@ -33,7 +34,7 @@ impl DaemonState {
     ) -> Result<(), Box<dyn std::error::Error>> {
         let publishing_ports = req_data.resource.clone().unwrap().port;
 
-        deploy_enclave(&unarchive_dir, publishing_ports).await?;
+        let mapped_ports = deploy_enclave(&unarchive_dir, publishing_ports).await?;
 
         let container = Container {
             id: "123".to_string(),
@@ -42,6 +43,7 @@ impl DaemonState {
             status: "running".to_string(),
             admin: ip,
             container_resource: req_data.resource.unwrap(),
+            mapped_ports,
         };
 
         self.containers.push(container);
