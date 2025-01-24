@@ -42,7 +42,7 @@ pub async fn handle_package(package_url: String) -> Result<String> {
 
 pub async fn deploy_enclave(
     enclave_path: &str,
-    // enclave_name: String,
+    container_name_uuid: String,
     publishing_ports: Vec<u32>,
     // ...
 ) -> Result<Vec<(u16, u16)>, Box<dyn std::error::Error>> {
@@ -56,8 +56,8 @@ pub async fn deploy_enclave(
 
     println!("Deploying enclave: {:?}", enclave_path);
     let docker_deploy_str = format!(
-        r#"docker run -v {enclave_path}/enclave_packager:/enclave_packager --device /dev/sgx/enclave \
-        --device /dev/sgx/provision {port_maping_string} noormohammedb/occlum-enclave:v1"#
+        r#"docker run --name dtpm-{container_name_uuid} -v {enclave_path}/enclave_packager:/enclave_packager \
+        --device /dev/sgx/enclave --device /dev/sgx/provision {port_maping_string} noormohammedb/occlum-enclave:v1"#
     );
 
     println!("{}", &docker_deploy_str);

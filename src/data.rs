@@ -28,26 +28,25 @@ impl DaemonState {
 
     pub async fn create_new_container(
         &mut self,
-        ip: String,
         req_data: ContainerConfig,
         unarchive_dir: String,
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    ) -> Result<Vec<(u16, u16)>, Box<dyn std::error::Error>> {
         let publishing_ports = req_data.resource.clone().unwrap().port;
-
-        let mapped_ports = deploy_enclave(&unarchive_dir, publishing_ports).await?;
+        let uuid = req_data.uuid.unwrap_or_default().uuid;
+        let mapped_ports = deploy_enclave(&unarchive_dir, uuid.clone(), publishing_ports).await?;
 
         let container = Container {
-            uuid: req_data.uuid.unwrap_or_default().uuid,
+            uuid,
             name: "".to_string(),
             package_path: unarchive_dir,
             status: "running".to_string(),
-            admin: ip,
+            admin: req_data.admin_pubkey,
             container_resource: req_data.resource.unwrap(),
-            mapped_ports,
+            mapped_ports: mapped_ports.clone(),
         };
 
         self.containers.push(container);
 
-        Ok(())
+        Ok(mapped_ports)
     }
 }

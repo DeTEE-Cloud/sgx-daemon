@@ -52,7 +52,6 @@ impl DaemonServicePB for DaemonServer {
         &self,
         request: tonic::Request<ContainerPB>,
     ) -> Result<tonic::Response<NewContainerRes>, tonic::Status> {
-        let req_ip = request.remote_addr().unwrap().to_string();
         let req_data = request.into_inner();
 
         if req_data.package_url.is_none() || req_data.resource.is_none() {
@@ -64,19 +63,32 @@ impl DaemonServicePB for DaemonServer {
 
         let req_container = ContainerConfig::decode(&req_data.encode_to_vec()[..]).unwrap();
 
-        self.data
+        let mapped_ports = self
+            .data
             .write()
             .await
-            .create_new_container(req_ip, req_container, unarchive_dir)
+            .create_new_container(req_container, unarchive_dir)
             .await
             .map_err(|err| tonic::Status::internal(err.to_string()))?;
 
+        let mapped_ports = mapped_ports
+            .into_iter()
+            .map(|(host, container)| detee_shared::pb::shared::MappedPort {
+                host_port: host.into(),
+                container_port: container.into(),
+            })
+            .collect();
+
         return Ok(tonic::Response::new(NewContainerRes {
-            container_id: None,
+            container_id: Some(detee_shared::pb::shared::Uuid {
+                uuid: req_data.uuid.unwrap_or_default().uuid,
+            }),
             status: "success".to_string(),
             ip_address: "".to_string(),
+            mapped_ports,
         }));
     }
+
     async fn inspect_container(
         &self,
         req: tonic::Request<detee_shared::pb::shared::Uuid>,
