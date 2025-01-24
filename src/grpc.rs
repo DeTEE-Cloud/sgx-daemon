@@ -9,10 +9,12 @@ use tonic::transport::Server;
 use detee_shared::pb::daemon::daemon_service_server::{
     DaemonService as DaemonServicePB, DaemonServiceServer as DaemonServiceServerPB,
 };
-use detee_shared::pb::daemon::NewContainerRes;
+use detee_shared::pb::daemon::{
+    ContainerFilters, ContainerInspectResp, ContainerListResp, DeleteContainerRes, NewContainerRes,
+};
 use detee_shared::pb::shared::Container as ContainerPB;
 
-use detee_shared::config::Container as ContainerConfig;
+use detee_shared::pb_types::shared::Container as ContainerConfig;
 
 use crate::package::handle_package;
 use crate::DaemonState;
@@ -70,7 +72,45 @@ impl DaemonServicePB for DaemonServer {
             .map_err(|err| tonic::Status::internal(err.to_string()))?;
 
         return Ok(tonic::Response::new(NewContainerRes {
+            container_id: None,
             status: "success".to_string(),
+            ip_address: "".to_string(),
+        }));
+    }
+    async fn inspect_container(
+        &self,
+        req: tonic::Request<detee_shared::pb::shared::Uuid>,
+    ) -> Result<tonic::Response<ContainerInspectResp>, tonic::Status> {
+        dbg!(req);
+        return Ok(tonic::Response::new(ContainerInspectResp {
+            ..Default::default()
+        }));
+    }
+
+    // async fn container_log(
+    //     &self,
+    //     req: tonic::Request<detee_shared::pb::shared::Uuid>,
+    // ) -> Result<tonic::Response<Self::ContainerLogStream>, tonic::Status> {
+    //     todo!()
+    // }
+
+    async fn list_containers(
+        &self,
+        req: tonic::Request<ContainerFilters>,
+    ) -> Result<tonic::Response<ContainerListResp>, tonic::Status> {
+        dbg!(req);
+        return Ok(tonic::Response::new(ContainerListResp {
+            ..Default::default()
+        }));
+    }
+
+    async fn delete_container(
+        &self,
+        req: tonic::Request<detee_shared::pb::shared::Uuid>,
+    ) -> Result<tonic::Response<DeleteContainerRes>, tonic::Status> {
+        dbg!(req);
+        return Ok(tonic::Response::new(DeleteContainerRes {
+            ..Default::default()
         }));
     }
 }

@@ -1,7 +1,7 @@
 use anyhow::Result;
 
-use detee_shared::config::Container as ContainerConfig;
-use detee_shared::config::Resource as ResourceConfig;
+use detee_shared::pb_types::shared::Container as ContainerConfig;
+use detee_shared::pb_types::shared::Resource as ResourceConfig;
 
 use crate::package::deploy_enclave;
 
@@ -12,7 +12,7 @@ pub struct DaemonState {
 
 #[derive(Debug, Default)]
 pub struct Container {
-    pub id: String,
+    pub uuid: String,
     pub name: String,
     pub package_path: String,
     pub status: String,
@@ -37,7 +37,7 @@ impl DaemonState {
         let mapped_ports = deploy_enclave(&unarchive_dir, publishing_ports).await?;
 
         let container = Container {
-            id: "123".to_string(),
+            uuid: req_data.uuid.unwrap_or_default().uuid,
             name: "".to_string(),
             package_path: unarchive_dir,
             status: "running".to_string(),
