@@ -1,5 +1,4 @@
 use anyhow::Result;
-use prost::Message;
 
 use std::sync::Arc;
 use std::{net::SocketAddr, str::FromStr};
@@ -14,7 +13,7 @@ use detee_shared::pb::daemon::{
 };
 use detee_shared::pb::shared::Container as ContainerPB;
 
-use detee_shared::pb_types::shared::Container as ContainerConfig;
+use detee_shared::types::shared::Container as ContainerConfig;
 
 use crate::utils::handle_package;
 use crate::DaemonState;
@@ -61,7 +60,8 @@ impl DaemonServicePB for DaemonServer {
             .await
             .map_err(|err| tonic::Status::internal(err.to_string()))?;
 
-        let req_container = ContainerConfig::decode(&req_data.encode_to_vec()[..]).unwrap();
+        let req_container: ContainerConfig = req_data.into();
+        let container_uuid = req_container.uuid.clone().unwrap_or_default().uuid;
 
         let mapped_ports = self
             .data
@@ -81,7 +81,7 @@ impl DaemonServicePB for DaemonServer {
 
         return Ok(tonic::Response::new(NewContainerRes {
             container_id: Some(detee_shared::pb::shared::Uuid {
-                uuid: req_data.uuid.unwrap_or_default().uuid,
+                uuid: container_uuid,
             }),
             status: "success".to_string(),
             ip_address: "".to_string(),

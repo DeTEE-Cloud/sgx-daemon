@@ -1,6 +1,6 @@
 use anyhow::{anyhow, Result};
-use detee_shared::pb_types::shared::Container as ContainerConfig;
-use detee_shared::pb_types::shared::Resource as ResourceConfig;
+use detee_shared::types::shared::Container as ContainerConfig;
+use detee_shared::types::shared::Resource as ResourceConfig;
 
 use crate::container::delete_enclave;
 use crate::container::deploy_enclave;
