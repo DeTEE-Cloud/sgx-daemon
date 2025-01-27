@@ -16,7 +16,7 @@ use detee_shared::pb::shared::Container as ContainerPB;
 
 use detee_shared::pb_types::shared::Container as ContainerConfig;
 
-use crate::package::handle_package;
+use crate::utils::handle_package;
 use crate::DaemonState;
 
 #[derive(Debug, Clone)]
@@ -89,6 +89,29 @@ impl DaemonServicePB for DaemonServer {
         }));
     }
 
+    async fn delete_container(
+        &self,
+        req: tonic::Request<ContainerFilters>,
+    ) -> Result<tonic::Response<DeleteContainerRes>, tonic::Status> {
+        let req_data = req.into_inner();
+        if req_data.container_id.is_none() {
+            return Err(tonic::Status::data_loss("missing container id"));
+        }
+        self.data
+            .write()
+            .await
+            .delete_container(
+                req_data.admin_pubkey,
+                req_data.container_id.unwrap_or_default().uuid,
+            )
+            .await
+            .map_err(|err| tonic::Status::internal(err.to_string()))?;
+
+        return Ok(tonic::Response::new(DeleteContainerRes {
+            ..Default::default()
+        }));
+    }
+
     async fn inspect_container(
         &self,
         req: tonic::Request<detee_shared::pb::shared::Uuid>,
@@ -112,16 +135,6 @@ impl DaemonServicePB for DaemonServer {
     ) -> Result<tonic::Response<ContainerListResp>, tonic::Status> {
         dbg!(req);
         return Ok(tonic::Response::new(ContainerListResp {
-            ..Default::default()
-        }));
-    }
-
-    async fn delete_container(
-        &self,
-        req: tonic::Request<detee_shared::pb::shared::Uuid>,
-    ) -> Result<tonic::Response<DeleteContainerRes>, tonic::Status> {
-        dbg!(req);
-        return Ok(tonic::Response::new(DeleteContainerRes {
             ..Default::default()
         }));
     }

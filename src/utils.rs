@@ -5,7 +5,6 @@ use rand::Rng;
 use reqwest::Client;
 use std::io::BufReader;
 use std::path::Path;
-use std::process::Command;
 use tar::Archive;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
@@ -40,36 +39,6 @@ pub async fn handle_package(package_url: String) -> Result<String> {
     Ok(unarchive_dir)
 }
 
-pub async fn deploy_enclave(
-    enclave_path: &str,
-    container_name_uuid: String,
-    publishing_ports: Vec<u32>,
-    // ...
-) -> Result<Vec<(u16, u16)>, Box<dyn std::error::Error>> {
-    let port_map = prepare_port_map(publishing_ports).await;
-
-    let port_maping_string = port_map
-        .iter()
-        .map(|(host, container)| format!("-p {host}:{container}"))
-        .collect::<Vec<_>>()
-        .join(" ");
-
-    println!("Deploying enclave: {:?}", enclave_path);
-    let docker_deploy_str = format!(
-        r#"docker run --name dtpm-{container_name_uuid} -v {enclave_path}/enclave_packager:/enclave_packager \
-        --device /dev/sgx/enclave --device /dev/sgx/provision {port_maping_string} noormohammedb/occlum-enclave:v1"#
-    );
-
-    println!("{}", &docker_deploy_str);
-
-    let _child = Command::new("sh")
-        .arg("-c")
-        .arg(docker_deploy_str)
-        .spawn()?;
-
-    Ok(port_map)
-}
-
 pub async fn download_file(url: &str, file_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let client = Client::new();
     let response = client.get(url).send().await?;
@@ -81,7 +50,7 @@ pub async fn download_file(url: &str, file_path: &Path) -> Result<(), Box<dyn st
     Ok(())
 }
 
-async fn prepare_port_map(mut publishing_ports: Vec<u32>) -> Vec<(u16, u16)> {
+pub async fn prepare_port_map(mut publishing_ports: Vec<u32>) -> Vec<(u16, u16)> {
     publishing_ports.insert(0, 34500);
     let mut maped_ports = vec![];
     for port in publishing_ports {
