@@ -303,12 +303,14 @@ dependencies = [
  "detee-shared",
  "env_logger",
  "flate2",
+ "log",
  "prost",
  "prost-types",
  "rand",
  "reqwest",
  "tar",
  "tokio",
+ "tokio-stream",
  "tonic",
  "tonic-build",
 ]
@@ -316,7 +318,7 @@ dependencies = [
 [[package]]
 name = "detee-shared"
 version = "0.1.0"
-source = "git+ssh://git@gitea.detee.cloud/noormohammedb/detee-shared#78c84299947e887fe8d8c737656318f409c7f0b4"
+source = "git+ssh://git@gitea.detee.cloud/noormohammedb/detee-shared#3e783b11bab6894b6f98bd3c6ce44e8bf5b1f78b"
 dependencies = [
  "base64",
  "prost",
