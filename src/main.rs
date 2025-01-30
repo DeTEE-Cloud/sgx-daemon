@@ -12,12 +12,16 @@ use detee_shared::pb::daemon::BrainMessage;
 use detee_shared::pb::daemon::DaemonMessage;
 use detee_shared::pb::daemon::NewContainerRes;
 use detee_shared::pb::shared::ContainerContracts;
-use detee_shared::types::shared::Container;
+
+use detee_shared::pb::shared::MappedPort;
+use detee_shared::types::shared::Container as ContainerConfig;
 
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::mpsc::Sender;
 use tokio::time::sleep;
+use utils::handle_package;
 
+#[derive(Debug)]
 pub struct Config {
     pub brain_url: String,
 }
@@ -30,11 +34,12 @@ impl Default for Config {
     }
 }
 
+#[derive(Debug)]
 pub struct ContainerHandler {
-    receiver: Receiver<BrainMessage>,
-    sender: Sender<DaemonMessage>,
-    config: Config,
-    // res: state::Resources,
+    pub receiver: Receiver<BrainMessage>,
+    pub sender: Sender<DaemonMessage>,
+    pub config: Config,
+    pub data: DaemonState,
 }
 
 impl ContainerHandler {
@@ -43,6 +48,7 @@ impl ContainerHandler {
             receiver,
             sender,
             config: Config::default(),
+            data: DaemonState::default(),
         }
     }
 
@@ -72,12 +78,58 @@ impl ContainerHandler {
         }
     }
 
-    async fn handle_new_container_req(&mut self, new_container_req: Container) {
+    async fn handle_new_container_req(&mut self, new_container_req: ContainerConfig) {
         dbg!(&new_container_req);
+
+        let container_uuid = new_container_req.uuid.clone();
+
+        let unarchive_dir = match handle_package(new_container_req.package_url.clone()).await {
+            Ok(unarchive_dir) => unarchive_dir,
+            Err(e) => {
+                let res = DaemonMessage {
+                    msg: Some(daemon_message::Msg::NewContainerResp(NewContainerRes {
+                        uuid: new_container_req.uuid,
+                        status: "failed".to_string(),
+                        error: e.to_string(),
+                        ..Default::default()
+                    })),
+                };
+
+                println!("sending response {:?}", res);
+                let _ = self.sender.send(res).await;
+                return;
+            }
+        };
+
+        let mapped_ports = match self
+            .data
+            .create_new_container(new_container_req, unarchive_dir)
+            .await
+        {
+            Ok(mapped_ports) => mapped_ports.into_iter().map(MappedPort::from).collect(),
+            Err(e) => {
+                let res = DaemonMessage {
+                    msg: Some(daemon_message::Msg::NewContainerResp(NewContainerRes {
+                        uuid: container_uuid,
+                        status: "failed".to_string(),
+                        error: e.to_string(),
+                        ..Default::default()
+                    })),
+                };
+
+                println!("sending response {:?}", res);
+                let _ = self.sender.send(res).await;
+                return;
+            }
+        };
+
         let res = DaemonMessage {
             msg: Some(daemon_message::Msg::NewContainerResp(NewContainerRes {
-                uuid: new_container_req.uuid,
-                ..Default::default()
+                uuid: container_uuid,
+                status: "Success".to_string(),
+                error: "".to_string(),
+                ip_address: "".to_string(),
+                mapped_ports,
             })),
         };
 

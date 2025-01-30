@@ -22,15 +22,11 @@ pub struct Container {
 }
 
 impl DaemonState {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     pub async fn create_new_container(
         &mut self,
         req_data: ContainerConfig,
         unarchive_dir: String,
-    ) -> Result<Vec<(u16, u16)>, Box<dyn std::error::Error>> {
+    ) -> Result<Vec<(u16, u16)>> {
         let publishing_ports = req_data.resource.clone().unwrap().port;
         let uuid = req_data.uuid;
         let container_name = format!("dtpm-{uuid}");
