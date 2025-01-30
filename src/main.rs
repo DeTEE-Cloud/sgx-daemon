@@ -6,9 +6,14 @@ pub mod utils;
 use std::time::Duration;
 
 pub use data::DaemonState;
+use detee_shared::pb::daemon::brain_message;
+use detee_shared::pb::daemon::daemon_message;
 use detee_shared::pb::daemon::BrainMessage;
 use detee_shared::pb::daemon::DaemonMessage;
+use detee_shared::pb::daemon::NewContainerRes;
 use detee_shared::pb::shared::ContainerContracts;
+use detee_shared::types::shared::Container;
+
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::mpsc::Sender;
 use tokio::time::sleep;
@@ -41,14 +46,22 @@ impl ContainerHandler {
         }
     }
 
-    fn handle_contracts(&mut self, contracts: Vec<ContainerContracts>) -> () {
+    fn handle_contracts(&mut self, contracts: Vec<ContainerContracts>) {
         dbg!(&contracts);
     }
 
-    async fn run(mut self) -> () {
+    async fn run(mut self) {
         while let Some(brain_msg) = self.receiver.recv().await {
             match brain_msg.msg {
-                Some(msg) => {
+                Some(brain_message::Msg::NewContainerReq(msg)) => {
+                    self.handle_new_container_req(msg.into()).await;
+                }
+
+                Some(brain_message::Msg::DeleteContainer(msg)) => {
+                    dbg!(&msg);
+                }
+
+                Some(brain_message::Msg::ListContainer(msg)) => {
                     dbg!(&msg);
                 }
                 None => {
@@ -58,11 +71,25 @@ impl ContainerHandler {
             }
         }
     }
+
+    async fn handle_new_container_req(&mut self, new_container_req: Container) {
+        dbg!(&new_container_req);
+        let res = DaemonMessage {
+            msg: Some(daemon_message::Msg::NewContainerResp(NewContainerRes {
+                uuid: new_container_req.uuid,
+                ..Default::default()
+            })),
+        };
+
+        println!("sending response {:?}", res);
+        let _ = self.sender.send(res).await;
+    }
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    println!("Detee daemon");
+    set_logging();
+    log::info!("Detee daemon running");
 
     loop {
         let (brain_msg_tx, brain_msg_rx) = tokio::sync::mpsc::channel(6);
@@ -94,4 +121,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         sleep(Duration::from_secs(3)).await;
     }
+}
+
+fn set_logging() {
+    let log_level = match std::env::var("LOG_LEVEL") {
+        Ok(val) => match val.as_str() {
+            "DEBUG" => log::LevelFilter::Debug,
+            "INFO" => log::LevelFilter::Info,
+            _ => log::LevelFilter::Error,
+        },
+        _ => log::LevelFilter::Warn,
+    };
+    env_logger::builder()
+        .filter_level(log_level)
+        .format_timestamp(None)
+        .init();
 }

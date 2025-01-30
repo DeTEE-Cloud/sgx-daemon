@@ -54,6 +54,11 @@ pub async fn connect_and_run(conn_data: ConnectionData) -> Result<()> {
     let mut streaming_tasks = JoinSet::new();
 
     streaming_tasks.spawn(receive_messages(client.clone(), conn_data.brain_msg_tx));
+    streaming_tasks.spawn(send_messages(
+        client.clone(),
+        conn_data.daemon_msg_rx,
+        conn_data.daemon_msg_tx,
+    ));
 
     let task_output = streaming_tasks.join_next().await;
     println!("exiting: {task_output:?}");
@@ -64,7 +69,7 @@ pub async fn receive_messages(
     mut client: BrainSgxDaemonClient<Channel>,
     tx: Sender<BrainMessage>,
 ) -> Result<()> {
-    let pubkey = "node_pubkey".to_owned();
+    let pubkey = "0xd0837609aedd53854651210327db90f5c2626188a00e940bbc9eea2c7e6838b7".to_owned();
 
     log::debug!("starting to listen for messages from brain");
     let mut grpc_stream = client.brain_messages(Pubkey { pubkey }).await?.into_inner();
@@ -73,7 +78,7 @@ pub async fn receive_messages(
         match stream_update {
             Ok(msg) => {
                 log::info!("Received message from brain: {msg:?}");
-                let _ = tx.send(msg).await?;
+                tx.send(msg).await?;
             }
             Err(e) => {
                 println!("Brain disconnected from brain_messaages: {e}");
@@ -89,7 +94,7 @@ pub async fn send_messages(
     rx: Receiver<DaemonMessage>,
     tx: Sender<DaemonMessage>,
 ) -> Result<()> {
-    let pubkey = "node_pubkey".to_owned();
+    let pubkey = "0xd0837609aedd53854651210327db90f5c2626188a00e940bbc9eea2c7e6838b7".to_owned();
 
     let rx_stream = ReceiverStream::new(rx);
     tx.send(DaemonMessage {
@@ -97,6 +102,6 @@ pub async fn send_messages(
     })
     .await?;
     client.daemon_messages(rx_stream).await?;
-    log::debug!("send_newvm_resp is about to exit");
+    log::debug!("daemon_messages is about to exit");
     Ok(())
 }

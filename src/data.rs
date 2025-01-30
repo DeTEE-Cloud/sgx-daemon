@@ -32,7 +32,7 @@ impl DaemonState {
         unarchive_dir: String,
     ) -> Result<Vec<(u16, u16)>, Box<dyn std::error::Error>> {
         let publishing_ports = req_data.resource.clone().unwrap().port;
-        let uuid = req_data.uuid.unwrap_or_default().uuid;
+        let uuid = req_data.uuid;
         let container_name = format!("dtpm-{uuid}");
         let mapped_ports =
             deploy_enclave(&unarchive_dir, container_name.clone(), publishing_ports).await?;
