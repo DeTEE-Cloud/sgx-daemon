@@ -11,6 +11,9 @@ use tokio_stream::wrappers::ReceiverStream;
 use tokio_stream::StreamExt;
 use tonic::transport::Channel;
 
+use crate::utils::IP_INFO;
+use crate::{ADMIN_PUBKEY, NODE_PUBKEY};
+
 pub struct ConnectionData {
     pub brain_url: String,
     pub brain_msg_tx: Sender<BrainMessage>,
@@ -24,7 +27,12 @@ pub async fn register_node(config: &crate::Config) -> Result<Vec<ContainerContra
     log::debug!("registering node with brain");
 
     let req = RegisterNodeReq {
-        ..Default::default()
+        node_pubkey: NODE_PUBKEY.to_string(),
+        owner_pubkey: ADMIN_PUBKEY.to_string(),
+        main_ip: IP_INFO.ip.clone(),
+        city: IP_INFO.city.clone(),
+        region: IP_INFO.region.clone(),
+        country: IP_INFO.country.clone(),
     };
 
     let mut container_contracts = vec![];
@@ -69,7 +77,7 @@ pub async fn receive_messages(
     mut client: BrainSgxDaemonClient<Channel>,
     tx: Sender<BrainMessage>,
 ) -> Result<()> {
-    let pubkey = "0xd0837609aedd53854651210327db90f5c2626188a00e940bbc9eea2c7e6838b7".to_owned();
+    let pubkey = NODE_PUBKEY.to_string();
 
     log::debug!("starting to listen for messages from brain");
     let mut grpc_stream = client.brain_messages(Pubkey { pubkey }).await?.into_inner();
@@ -94,7 +102,7 @@ pub async fn send_messages(
     rx: Receiver<DaemonMessage>,
     tx: Sender<DaemonMessage>,
 ) -> Result<()> {
-    let pubkey = "0xd0837609aedd53854651210327db90f5c2626188a00e940bbc9eea2c7e6838b7".to_owned();
+    let pubkey = NODE_PUBKEY.to_string();
 
     let rx_stream = ReceiverStream::new(rx);
     tx.send(DaemonMessage {

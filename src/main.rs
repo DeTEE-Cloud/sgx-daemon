@@ -21,6 +21,9 @@ use tokio::sync::mpsc::Sender;
 use tokio::time::sleep;
 use utils::handle_package;
 
+const NODE_PUBKEY: &str = "0xd0837609aedd53854651210327db90f5c2626188a00e940bbc9eea2c7e6838b7";
+const ADMIN_PUBKEY: &str = "0x28a3a71197250b0fa4dd0f86288e07ec9cc78ce3338e21e2ebef84dd7780e3eb";
+
 #[derive(Debug)]
 pub struct Config {
     pub brain_url: String,

@@ -10,7 +10,7 @@ prost-types = "0.13.4"
 tokio = { version = "1.43.0", features = ["macros", "rt-multi-thread", "fs"] }
 tonic = "0.12.3"
 chrono = "0.4.39"
-reqwest = "0.12.12"
+reqwest = { version = "0.12.12", features = ["blocking"] }
 flate2 = "1.0.35"
 tar = "0.4.43"
 anyhow = "1.0.95"
@@ -20,6 +20,8 @@ tokio-stream = "0.1.17"
 detee-shared = { git = "ssh://git@gitea.detee.cloud/noormohammedb/detee-shared" }
 # detee-shared = { path = "../detee-shared" }
 log = "0.4.25"
+serde = "1.0.217"
+serde_json = "1.0.138"
 
 [build-dependencies]
 tonic-build = "0.12.3"
