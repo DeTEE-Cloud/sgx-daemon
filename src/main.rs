@@ -19,10 +19,15 @@ use detee_shared::types::shared::Container as ContainerConfig;
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::mpsc::Sender;
 use tokio::time::sleep;
+use utils::cleanup_enclave_disk_and_package;
 use utils::handle_package;
 
 const NODE_PUBKEY: &str = "0xd0837609aedd53854651210327db90f5c2626188a00e940bbc9eea2c7e6838b7";
 const ADMIN_PUBKEY: &str = "0x28a3a71197250b0fa4dd0f86288e07ec9cc78ce3338e21e2ebef84dd7780e3eb";
+
+const PACKAGE_ARCHIVE_POSTFIX: &str = "-enclave_packager.tar.gz";
+const PACKAGE_ARCHIVE_DIR_PATH: &str = "./enclave_archives";
+const PACKAGE_DIR_PATH: &str = "./enclaves";
 
 #[derive(Debug)]
 pub struct Config {
@@ -67,7 +72,8 @@ impl ContainerHandler {
                 }
 
                 Some(brain_message::Msg::DeleteContainer(msg)) => {
-                    dbg!(&msg);
+                    let container_id = msg.uuid.unwrap_or_default();
+                    self.handle_del_container_req(container_id).await;
                 }
 
                 Some(brain_message::Msg::ListContainer(msg)) => {
@@ -82,11 +88,14 @@ impl ContainerHandler {
     }
 
     async fn handle_new_container_req(&mut self, new_container_req: ContainerConfig) {
-        dbg!(&new_container_req);
-
         let container_uuid = new_container_req.uuid.clone();
 
-        let unarchive_dir = match handle_package(new_container_req.package_url.clone()).await {
+        let unarchive_dir = match handle_package(
+            new_container_req.package_url.clone(),
+            container_uuid.clone(),
+        )
+        .await
+        {
             Ok(unarchive_dir) => unarchive_dir,
             Err(e) => {
                 let res = DaemonMessage {
@@ -138,6 +147,15 @@ impl ContainerHandler {
 
         println!("sending response {:?}", res);
         let _ = self.sender.send(res).await;
+    }
+
+    async fn handle_del_container_req(&mut self, container_uuid: String) {
+        if let Err(e) = self.data.delete_container(container_uuid.clone()).await {
+            log::error!("Failed to delete container:\n{e}");
+        }
+        if let Err(er) = cleanup_enclave_disk_and_package(container_uuid).await {
+            log::error!("Failed to cleanup disk:\n{er}");
+        };
     }
 }
 

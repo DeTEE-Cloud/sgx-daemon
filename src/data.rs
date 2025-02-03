@@ -48,11 +48,7 @@ impl DaemonState {
         Ok(mapped_ports)
     }
 
-    pub async fn delete_container(
-        &mut self,
-        admin_pubkey: String,
-        container_uuid: String,
-    ) -> Result<()> {
+    pub async fn delete_container(&mut self, container_uuid: String) -> Result<()> {
         let Some(container_position) = self
             .containers
             .iter()
@@ -63,10 +59,6 @@ impl DaemonState {
         };
 
         let container = &self.containers[container_position];
-
-        if container.admin != admin_pubkey {
-            return Err(anyhow!("Unauthorized"));
-        }
 
         let container_name = format!("dtpm-{}", container.uuid);
         delete_enclave(container_name)?;
