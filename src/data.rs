@@ -1,6 +1,6 @@
 use anyhow::{anyhow, Result};
-use detee_shared::types::shared::Container as ContainerConfig;
-use detee_shared::types::shared::Resource as ResourceConfig;
+use detee_shared::types::brain::AppDeployConfig;
+use detee_shared::types::brain::Resource as ResourceConfig;
 
 use crate::container::delete_enclave;
 use crate::container::deploy_enclave;
@@ -24,10 +24,10 @@ pub struct Container {
 impl DaemonState {
     pub async fn create_new_container(
         &mut self,
-        req_data: ContainerConfig,
+        req_data: AppDeployConfig,
         unarchive_dir: String,
     ) -> Result<Vec<(u16, u16)>> {
-        let publishing_ports = req_data.resource.clone().unwrap().port;
+        let publishing_ports = req_data.resource.clone().port;
         let uuid = req_data.uuid;
         let container_name = format!("dtpm-{uuid}");
         let mapped_ports =
@@ -39,7 +39,7 @@ impl DaemonState {
             package_path: unarchive_dir,
             status: "running".to_string(),
             admin: req_data.admin_pubkey,
-            container_resource: req_data.resource.unwrap(),
+            container_resource: req_data.resource,
             mapped_ports: mapped_ports.clone(),
         };
 

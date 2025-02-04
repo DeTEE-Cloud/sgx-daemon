@@ -1,13 +1,13 @@
+use detee_shared::pb::brain::brain_app_daemon_client::BrainAppDaemonClient;
+use detee_shared::pb::brain::{
+    AppContract, BrainMessageApp, DaemonMessageApp, Pubkey, RegisterAppNodeReq,
+};
+
 use anyhow::Result;
-use detee_shared::pb::daemon::brain_sgx_daemon_client::BrainSgxDaemonClient;
-use detee_shared::pb::daemon::daemon_message::Msg;
-use detee_shared::pb::daemon::{BrainMessage, DaemonMessage};
-use detee_shared::pb::shared::ContainerContracts;
-use detee_shared::pb::shared::{Pubkey, RegisterNodeReq};
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::mpsc::Sender;
 use tokio::task::JoinSet;
-use tokio_stream::wrappers::ReceiverStream;
+// use tokio_stream::wrappers::ReceiverStream;
 use tokio_stream::StreamExt;
 use tonic::transport::Channel;
 
@@ -16,17 +16,17 @@ use crate::{ADMIN_PUBKEY, NODE_PUBKEY};
 
 pub struct ConnectionData {
     pub brain_url: String,
-    pub brain_msg_tx: Sender<BrainMessage>,
-    pub daemon_msg_rx: Receiver<DaemonMessage>,
-    pub daemon_msg_tx: Sender<DaemonMessage>,
+    pub brain_msg_tx: Sender<BrainMessageApp>,
+    pub daemon_msg_rx: Receiver<DaemonMessageApp>,
+    pub daemon_msg_tx: Sender<DaemonMessageApp>,
 }
 
-pub async fn register_node(config: &crate::Config) -> Result<Vec<ContainerContracts>> {
-    let mut client = BrainSgxDaemonClient::connect(config.brain_url.clone()).await?;
+pub async fn register_node(config: &crate::Config) -> Result<Vec<AppContract>> {
+    let mut client = BrainAppDaemonClient::connect(config.brain_url.clone()).await?;
 
     log::debug!("registering node with brain");
 
-    let req = RegisterNodeReq {
+    let req = RegisterAppNodeReq {
         node_pubkey: NODE_PUBKEY.to_string(),
         owner_pubkey: ADMIN_PUBKEY.to_string(),
         main_ip: IP_INFO.ip.clone(),
@@ -57,16 +57,16 @@ pub async fn register_node(config: &crate::Config) -> Result<Vec<ContainerContra
 }
 
 pub async fn connect_and_run(conn_data: ConnectionData) -> Result<()> {
-    let client = BrainSgxDaemonClient::connect(conn_data.brain_url).await?;
+    let client = BrainAppDaemonClient::connect(conn_data.brain_url).await?;
 
     let mut streaming_tasks = JoinSet::new();
 
     streaming_tasks.spawn(receive_messages(client.clone(), conn_data.brain_msg_tx));
-    streaming_tasks.spawn(send_messages(
-        client.clone(),
-        conn_data.daemon_msg_rx,
-        conn_data.daemon_msg_tx,
-    ));
+    // streaming_tasks.spawn(send_messages(
+    //     client.clone(),
+    //     conn_data.daemon_msg_rx,
+    //     conn_data.daemon_msg_tx,
+    // ));
 
     let task_output = streaming_tasks.join_next().await;
     println!("exiting: {task_output:?}");
@@ -74,8 +74,8 @@ pub async fn connect_and_run(conn_data: ConnectionData) -> Result<()> {
 }
 
 pub async fn receive_messages(
-    mut client: BrainSgxDaemonClient<Channel>,
-    tx: Sender<BrainMessage>,
+    mut client: BrainAppDaemonClient<Channel>,
+    tx: Sender<BrainMessageApp>,
 ) -> Result<()> {
     let pubkey = NODE_PUBKEY.to_string();
 
@@ -97,6 +97,7 @@ pub async fn receive_messages(
     Ok(())
 }
 
+/*
 pub async fn send_messages(
     mut client: BrainSgxDaemonClient<Channel>,
     rx: Receiver<DaemonMessage>,
@@ -113,3 +114,5 @@ pub async fn send_messages(
     log::debug!("daemon_messages is about to exit");
     Ok(())
 }
+
+ */

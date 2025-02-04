@@ -6,15 +6,15 @@ pub mod utils;
 use std::time::Duration;
 
 pub use data::DaemonState;
-use detee_shared::pb::daemon::brain_message;
-use detee_shared::pb::daemon::daemon_message;
-use detee_shared::pb::daemon::BrainMessage;
-use detee_shared::pb::daemon::DaemonMessage;
-use detee_shared::pb::daemon::NewContainerRes;
-use detee_shared::pb::shared::ContainerContracts;
+use detee_shared::pb::brain::brain_message_app;
+use detee_shared::pb::brain::daemon_message_app;
+use detee_shared::pb::brain::AppContract;
+use detee_shared::pb::brain::BrainMessageApp;
+use detee_shared::pb::brain::DaemonMessageApp;
+use detee_shared::pb::brain::MappedPort;
+use detee_shared::pb::brain::NewAppRes;
 
-use detee_shared::pb::shared::MappedPort;
-use detee_shared::types::shared::Container as ContainerConfig;
+use detee_shared::types::brain::AppDeployConfig;
 
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::mpsc::Sender;
@@ -44,14 +44,14 @@ impl Default for Config {
 
 #[derive(Debug)]
 pub struct ContainerHandler {
-    pub receiver: Receiver<BrainMessage>,
-    pub sender: Sender<DaemonMessage>,
+    pub receiver: Receiver<BrainMessageApp>,
+    pub sender: Sender<DaemonMessageApp>,
     pub config: Config,
     pub data: DaemonState,
 }
 
 impl ContainerHandler {
-    pub fn new(receiver: Receiver<BrainMessage>, sender: Sender<DaemonMessage>) -> Self {
+    pub fn new(receiver: Receiver<BrainMessageApp>, sender: Sender<DaemonMessageApp>) -> Self {
         Self {
             receiver,
             sender,
@@ -60,17 +60,17 @@ impl ContainerHandler {
         }
     }
 
-    fn handle_contracts(&mut self, contracts: Vec<ContainerContracts>) {
+    fn handle_contracts(&mut self, contracts: Vec<AppContract>) {
         dbg!(&contracts);
     }
 
     async fn run(mut self) {
         while let Some(brain_msg) = self.receiver.recv().await {
             match brain_msg.msg {
-                Some(brain_message::Msg::NewContainerReq(msg)) => {
+                Some(brain_message_app::Msg::NewAppReq(msg)) => {
                     self.handle_new_container_req(msg.into()).await;
                 }
-
+                /*
                 Some(brain_message::Msg::DeleteContainer(msg)) => {
                     let container_id = msg.uuid.unwrap_or_default();
                     self.handle_del_container_req(container_id).await;
@@ -79,15 +79,20 @@ impl ContainerHandler {
                 Some(brain_message::Msg::ListContainer(msg)) => {
                     dbg!(&msg);
                 }
+                 */
                 None => {
                     log::error!("Brain disconnected");
                     break;
+                }
+
+                _ => {
+                    todo!("wip")
                 }
             }
         }
     }
 
-    async fn handle_new_container_req(&mut self, new_container_req: ContainerConfig) {
+    async fn handle_new_container_req(&mut self, new_container_req: AppDeployConfig) {
         let container_uuid = new_container_req.uuid.clone();
 
         let unarchive_dir = match handle_package(
@@ -98,8 +103,8 @@ impl ContainerHandler {
         {
             Ok(unarchive_dir) => unarchive_dir,
             Err(e) => {
-                let res = DaemonMessage {
-                    msg: Some(daemon_message::Msg::NewContainerResp(NewContainerRes {
+                let res = DaemonMessageApp {
+                    msg: Some(daemon_message_app::Msg::NewAppResp(NewAppRes {
                         uuid: new_container_req.uuid,
                         status: "failed".to_string(),
                         error: e.to_string(),
@@ -120,8 +125,8 @@ impl ContainerHandler {
         {
             Ok(mapped_ports) => mapped_ports.into_iter().map(MappedPort::from).collect(),
             Err(e) => {
-                let res = DaemonMessage {
-                    msg: Some(daemon_message::Msg::NewContainerResp(NewContainerRes {
+                let res = DaemonMessageApp {
+                    msg: Some(daemon_message_app::Msg::NewAppResp(NewAppRes {
                         uuid: container_uuid,
                         status: "failed".to_string(),
                         error: e.to_string(),
@@ -135,8 +140,8 @@ impl ContainerHandler {
             }
         };
 
-        let res = DaemonMessage {
-            msg: Some(daemon_message::Msg::NewContainerResp(NewContainerRes {
+        let res = DaemonMessageApp {
+            msg: Some(daemon_message_app::Msg::NewAppResp(NewAppRes {
                 uuid: container_uuid,
                 status: "Success".to_string(),
                 error: "".to_string(),
