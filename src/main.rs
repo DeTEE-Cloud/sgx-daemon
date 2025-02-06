@@ -70,23 +70,13 @@ impl ContainerHandler {
                 Some(brain_message_app::Msg::NewAppReq(msg)) => {
                     self.handle_new_container_req(msg.into()).await;
                 }
-                /*
-                Some(brain_message::Msg::DeleteContainer(msg)) => {
-                    let container_id = msg.uuid.unwrap_or_default();
-                    self.handle_del_container_req(container_id).await;
+                Some(brain_message_app::Msg::DeleteAppReq(msg)) => {
+                    let app_id = msg.uuid;
+                    self.handle_del_container_req(app_id).await;
                 }
-
-                Some(brain_message::Msg::ListContainer(msg)) => {
-                    dbg!(&msg);
-                }
-                 */
                 None => {
                     log::error!("Brain disconnected");
                     break;
-                }
-
-                _ => {
-                    todo!("wip")
                 }
             }
         }
@@ -104,7 +94,7 @@ impl ContainerHandler {
             Ok(unarchive_dir) => unarchive_dir,
             Err(e) => {
                 let res = DaemonMessageApp {
-                    msg: Some(daemon_message_app::Msg::NewAppResp(NewAppRes {
+                    msg: Some(daemon_message_app::Msg::NewAppRes(NewAppRes {
                         uuid: new_container_req.uuid,
                         status: "failed".to_string(),
                         error: e.to_string(),
@@ -126,7 +116,7 @@ impl ContainerHandler {
             Ok(mapped_ports) => mapped_ports.into_iter().map(MappedPort::from).collect(),
             Err(e) => {
                 let res = DaemonMessageApp {
-                    msg: Some(daemon_message_app::Msg::NewAppResp(NewAppRes {
+                    msg: Some(daemon_message_app::Msg::NewAppRes(NewAppRes {
                         uuid: container_uuid,
                         status: "failed".to_string(),
                         error: e.to_string(),
@@ -141,7 +131,7 @@ impl ContainerHandler {
         };
 
         let res = DaemonMessageApp {
-            msg: Some(daemon_message_app::Msg::NewAppResp(NewAppRes {
+            msg: Some(daemon_message_app::Msg::NewAppRes(NewAppRes {
                 uuid: container_uuid,
                 status: "Success".to_string(),
                 error: "".to_string(),

@@ -1,13 +1,13 @@
+use anyhow::Result;
 use detee_shared::pb::brain::brain_app_daemon_client::BrainAppDaemonClient;
+use detee_shared::pb::brain::daemon_message_app;
 use detee_shared::pb::brain::{
     AppContract, BrainMessageApp, DaemonMessageApp, Pubkey, RegisterAppNodeReq,
 };
-
-use anyhow::Result;
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::mpsc::Sender;
 use tokio::task::JoinSet;
-// use tokio_stream::wrappers::ReceiverStream;
+use tokio_stream::wrappers::ReceiverStream;
 use tokio_stream::StreamExt;
 use tonic::transport::Channel;
 
@@ -62,11 +62,11 @@ pub async fn connect_and_run(conn_data: ConnectionData) -> Result<()> {
     let mut streaming_tasks = JoinSet::new();
 
     streaming_tasks.spawn(receive_messages(client.clone(), conn_data.brain_msg_tx));
-    // streaming_tasks.spawn(send_messages(
-    //     client.clone(),
-    //     conn_data.daemon_msg_rx,
-    //     conn_data.daemon_msg_tx,
-    // ));
+    streaming_tasks.spawn(send_messages(
+        client.clone(),
+        conn_data.daemon_msg_rx,
+        conn_data.daemon_msg_tx,
+    ));
 
     let task_output = streaming_tasks.join_next().await;
     println!("exiting: {task_output:?}");
@@ -97,22 +97,19 @@ pub async fn receive_messages(
     Ok(())
 }
 
-/*
 pub async fn send_messages(
-    mut client: BrainSgxDaemonClient<Channel>,
-    rx: Receiver<DaemonMessage>,
-    tx: Sender<DaemonMessage>,
+    mut client: BrainAppDaemonClient<Channel>,
+    rx: Receiver<DaemonMessageApp>,
+    tx: Sender<DaemonMessageApp>,
 ) -> Result<()> {
     let pubkey = NODE_PUBKEY.to_string();
 
     let rx_stream = ReceiverStream::new(rx);
-    tx.send(DaemonMessage {
-        msg: Some(Msg::Pubkey(Pubkey { pubkey })),
+    tx.send(DaemonMessageApp {
+        msg: Some(daemon_message_app::Msg::Pubkey(pubkey)),
     })
     .await?;
     client.daemon_messages(rx_stream).await?;
     log::debug!("daemon_messages is about to exit");
     Ok(())
 }
-
- */

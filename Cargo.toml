@@ -16,7 +16,7 @@ anyhow = "1.0.95"
 rand = "0.8.5"
 tokio-stream = "0.1.17"
 
-detee-shared = { git = "ssh://git@gitea.detee.cloud/noormohammedb/detee-shared" }
+detee-shared = { git = "ssh://git@gitea.detee.cloud/noormohammedb/detee-shared", branch = "stable_01" }
 # detee-shared = { path = "../detee-shared" }
 log = "0.4.25"
 serde = "1.0.217"
