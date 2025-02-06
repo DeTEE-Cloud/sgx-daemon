@@ -1,4 +1,5 @@
 use anyhow::{anyhow, Result};
+use log::info;
 use std::process::Command;
 
 pub async fn deploy_enclave(
@@ -12,7 +13,7 @@ pub async fn deploy_enclave(
         .collect::<Vec<_>>()
         .join(" ");
 
-    println!("Deploying enclave: {:?}", enclave_path);
+    info!("Deploying enclave: {:?}", enclave_path);
     let docker_deploy_str = format!(
         r#"docker run --name {container_name_uuid} -v {enclave_path}/enclave_packager:/enclave_packager \
         --device /dev/sgx/enclave --device /dev/sgx/provision {port_maping_string} noormohammedb/occlum-enclave:v1"#
@@ -31,10 +32,14 @@ pub async fn deploy_enclave(
     Ok(exit_code)
 }
 
-pub fn delete_enclave(container_name_uuid: String) -> Result<()> {
-    println!("Deleting enclave: {:?}", &container_name_uuid);
-    let docker_rm_str = format!(r#"docker container rm -f {container_name_uuid}"#);
-    let _child = Command::new("sh").arg("-c").arg(docker_rm_str).spawn()?;
+pub fn delete_enclave(app_name_uuid: String) -> Result<()> {
+    info!("Deleting enclave: {:?}", &app_name_uuid);
+    let docker_rm_str = format!(r#"docker container rm -f {app_name_uuid}"#);
+    let _ = Command::new("sh")
+        .arg("-c")
+        .arg(docker_rm_str)
+        .spawn()?
+        .wait()?;
 
     Ok(())
 }

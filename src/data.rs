@@ -7,6 +7,7 @@ use std::io::Write;
 
 use serde::{Deserialize, Serialize};
 
+use crate::container::delete_enclave;
 use crate::container::deploy_enclave;
 use crate::global::APP_CONFIG_DIR;
 use crate::global::APP_NAME_PREFIX;
@@ -104,26 +105,17 @@ impl App {
         Ok(())
     }
 
-    pub async fn delete_container(&mut self, container_uuid: String) -> Result<()> {
-        let _ = container_uuid;
-        // TODO: implement delete
-        /*
-        let Some(container_position) = self
+    pub async fn delete_app(&self, host_resource: &mut HostResources) -> Result<()> {
+        let _ = host_resource
             .existing_apps
-            .iter()
-            .position(|c| c.uuid == container_uuid)
-        else {
-            println!("Container \"{container_uuid}\" not found");
-            return Err(anyhow!("Container not found"));
-        };
+            .take(&self.uuid)
+            .ok_or_else(|| {
+                log::error!("App \"{}\" not found", self.uuid);
+                anyhow!("App \"{}\" not found", self.uuid)
+            })?;
 
-        let container = &self.containers[container_position];
-
-        let container_name = format!("{APP_NAME_PREFIX}-{}", container.uuid);
+        let container_name = format!("{APP_NAME_PREFIX}-{}", &self.uuid);
         delete_enclave(container_name)?;
-
-        self.containers.remove(container_position);
-         */
 
         Ok(())
     }

@@ -21,7 +21,7 @@ impl Default for HostConfig {
         let owner_wallet = "0x".to_string();
         let host_ip_address = "127.0.0.1".to_string();
 
-        let max_cores_per_app = 1;
+        let max_cores_per_app = 4;
         let max_vcpu_reservation = 8;
         let max_mem_reservation_mb = 8192;
         let max_ports_per_app = 9;

@@ -115,7 +115,7 @@ pub async fn cleanup_enclave_disk_and_package(container_uuid: String) -> Result<
         format!("{PACKAGE_ARCHIVE_DIR_PATH}/{container_uuid}{PACKAGE_ARCHIVE_POSTFIX}");
     let enclave_archive_path = Path::new(&enclave_archive_dir_str);
     if enclave_archive_path.exists() {
-        std::fs::remove_file(enclave_archive_path)?;
+        let _ = std::fs::remove_file(enclave_archive_path);
     }
 
     Ok(())

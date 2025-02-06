@@ -5,6 +5,7 @@ pub mod global;
 pub mod grpc;
 pub mod utils;
 
+use anyhow::Result;
 use data::App;
 use detee_shared::pb::brain::brain_message_app;
 use detee_shared::pb::brain::AppContract;
@@ -13,6 +14,7 @@ use detee_shared::pb::brain::DaemonMessageApp;
 use detee_shared::pb::brain::MappedPort;
 use detee_shared::pb::brain::NewAppRes;
 use detee_shared::types::brain::AppDeployConfig;
+use global::APP_CONFIG_DIR;
 use log::info;
 use std::time::Duration;
 use tokio::sync::mpsc::Receiver;
@@ -56,8 +58,11 @@ impl AppHandler {
                     self.handle_new_app_req(msg.into()).await;
                 }
                 Some(brain_message_app::Msg::DeleteAppReq(msg)) => {
-                    let app_id = msg.uuid;
-                    self.handle_del_app_req(app_id).await;
+                    if let Err(er) = self.handle_del_app_req(msg.uuid).await {
+                        log::error!("Failed to delete app: {er}");
+                    }
+
+                    self.send_node_resources().await;
                 }
                 None => {
                     log::error!("Brain disconnected");
@@ -100,12 +105,17 @@ impl AppHandler {
         };
     }
 
-    async fn handle_del_app_req(&mut self, container_uuid: String) {
-        // if let Err(e) = self.data.delete_container(container_uuid.clone()).await { log::error!("Failed to delete container:\n{e}"); }
+    async fn handle_del_app_req(&mut self, uuid: String) -> Result<()> {
+        let content = std::fs::read_to_string(APP_CONFIG_DIR.to_string() + &uuid + ".yaml")?;
+        let app_instance: App = serde_yml::from_str(&content)?;
 
-        if let Err(er) = cleanup_enclave_disk_and_package(container_uuid).await {
+        app_instance.delete_app(&mut self.host_resource).await?;
+
+        if let Err(er) = cleanup_enclave_disk_and_package(uuid).await {
             log::error!("Failed to cleanup disk:\n{er}");
         };
+
+        Ok(())
     }
 
     async fn send_node_resources(&self) {
