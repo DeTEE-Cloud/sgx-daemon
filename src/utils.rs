@@ -14,7 +14,11 @@ use crate::global::{PACKAGE_ARCHIVE_DIR_PATH, PACKAGE_ARCHIVE_POSTFIX, PACKAGE_D
 
 pub static IP_INFO: LazyLock<IPInfo> = LazyLock::new(|| get_ip_info().unwrap());
 
-pub async fn handle_package(package_url: String, container_uuid: String) -> Result<String> {
+pub async fn handle_package(
+    package_url: String,
+    container_uuid: String,
+    delete_archive: bool,
+) -> Result<String> {
     let dir_path = Path::new(PACKAGE_ARCHIVE_DIR_PATH);
     fs::create_dir_all(dir_path).await?;
 
@@ -25,7 +29,7 @@ pub async fn handle_package(package_url: String, container_uuid: String) -> Resu
         return Err(anyhow!("Error downloading file"));
     }
 
-    let downloaded_file = std::fs::File::open(file_path)?;
+    let downloaded_file = std::fs::File::open(&file_path)?;
     let mut reader = BufReader::new(downloaded_file);
     let mut archive = Archive::new(GzDecoder::new(&mut reader));
 
@@ -37,6 +41,10 @@ pub async fn handle_package(package_url: String, container_uuid: String) -> Resu
     let unarchive_dir = format!("{PACKAGE_DIR_PATH}/{}", container_uuid);
     fs::create_dir_all(Path::new(&unarchive_dir)).await?;
     archive.unpack(&unarchive_dir)?;
+
+    if delete_archive {
+        let _ = fs::remove_file(file_path).await;
+    }
 
     Ok(unarchive_dir)
 }

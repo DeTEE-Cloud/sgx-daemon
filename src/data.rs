@@ -1,56 +1,115 @@
 use anyhow::{anyhow, Result};
 use detee_shared::types::brain::AppDeployConfig;
 use detee_shared::types::brain::Resource as ResourceConfig;
+use std::collections::HashSet;
+use std::fs::File;
+use std::io::Write;
 
-use crate::container::delete_enclave;
+use serde::{Deserialize, Serialize};
+
 use crate::container::deploy_enclave;
+use crate::global::APP_CONFIG_DIR;
+use crate::global::APP_NAME_PREFIX;
+use crate::utils::handle_package;
+use crate::utils::prepare_port_map;
+use crate::HostConfig;
 
 #[derive(Debug, Default)]
-pub struct DaemonState {
-    pub containers: Vec<Container>,
+pub struct HostResources {
+    pub existing_apps: HashSet<String>,
+    pub reserved_vcpus: u32,
+    pub reserved_memory: u32,
+    pub reserved_host_ports: HashSet<u16>,
 }
 
-#[derive(Debug, Default)]
-pub struct Container {
+impl HostResources {
+    // TODO: implement load and save
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct App {
     pub uuid: String,
     pub name: String,
     pub package_path: String,
     pub status: String,
     pub admin: String,
-    pub container_resource: ResourceConfig,
+    pub app_resource: ResourceConfig,
     pub mapped_ports: Vec<(u16, u16)>,
 }
 
-impl DaemonState {
-    pub async fn create_new_container(
-        &mut self,
-        req_data: AppDeployConfig,
-        unarchive_dir: String,
-    ) -> Result<Vec<(u16, u16)>> {
-        let publishing_ports = req_data.resource.clone().port;
-        let uuid = req_data.uuid;
-        let container_name = format!("dtpm-{uuid}");
-        let mapped_ports =
-            deploy_enclave(&unarchive_dir, container_name.clone(), publishing_ports).await?;
+impl App {
+    pub async fn new(
+        new_app_req: AppDeployConfig,
+        host_config: &HostConfig,
+        host_resource: &mut HostResources,
+    ) -> Result<Self> {
+        let app_uuid = new_app_req.uuid.clone();
 
-        let container = Container {
-            uuid,
-            name: container_name,
+        if host_config.max_cores_per_app < new_app_req.resource.vcpu {
+            return Err(anyhow!("too many vcpus for app"));
+        }
+        if host_config.max_vcpu_reservation
+            < host_resource
+                .reserved_vcpus
+                .saturating_add(new_app_req.resource.vcpu)
+        {
+            return Err(anyhow!("vcpus not available"));
+        }
+        if host_config.max_mem_reservation_mb
+            < host_resource
+                .reserved_memory
+                .saturating_add(new_app_req.resource.memory_mb)
+        {
+            return Err(anyhow!("not enough memory available"));
+        }
+        if new_app_req.resource.disk_mb < 128 {
+            return Err(anyhow!("disk too small"));
+        }
+
+        let package_url = new_app_req.package_url.clone();
+        let mapped_ports = prepare_port_map(new_app_req.resource.port.clone()).await;
+        let app_name = format!("{APP_NAME_PREFIX}-{app_uuid}");
+
+        let unarchive_dir =
+            handle_package(package_url, app_uuid.clone(), host_config.delete_archive).await?;
+
+        let exit_code =
+            deploy_enclave(&unarchive_dir, app_name.clone(), mapped_ports.clone()).await?;
+
+        if exit_code != 0 {
+            // TODO: cleanup unarchive_dir
+            return Err(anyhow!("Failed to deploy enclave"));
+        }
+
+        let app_instance = Self {
+            uuid: app_uuid,
+            name: app_name,
             package_path: unarchive_dir,
             status: "running".to_string(),
-            admin: req_data.admin_pubkey,
-            container_resource: req_data.resource,
-            mapped_ports: mapped_ports.clone(),
+            admin: new_app_req.admin_pubkey,
+            app_resource: new_app_req.resource,
+            mapped_ports,
         };
+        app_instance.write_config()?;
+        host_resource
+            .existing_apps
+            .insert(app_instance.uuid.clone());
 
-        self.containers.push(container);
+        Ok(app_instance)
+    }
 
-        Ok(mapped_ports)
+    fn write_config(&self) -> Result<()> {
+        let mut file = File::create(APP_CONFIG_DIR.to_string() + &self.uuid + ".yaml")?;
+        file.write_all(serde_yml::to_string(self)?.as_bytes())?;
+        Ok(())
     }
 
     pub async fn delete_container(&mut self, container_uuid: String) -> Result<()> {
+        let _ = container_uuid;
+        // TODO: implement delete
+        /*
         let Some(container_position) = self
-            .containers
+            .existing_apps
             .iter()
             .position(|c| c.uuid == container_uuid)
         else {
@@ -60,10 +119,11 @@ impl DaemonState {
 
         let container = &self.containers[container_position];
 
-        let container_name = format!("dtpm-{}", container.uuid);
+        let container_name = format!("{APP_NAME_PREFIX}-{}", container.uuid);
         delete_enclave(container_name)?;
 
         self.containers.remove(container_position);
+         */
 
         Ok(())
     }

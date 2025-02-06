@@ -1,16 +1,11 @@
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use std::process::Command;
-
-use crate::utils::prepare_port_map;
 
 pub async fn deploy_enclave(
     enclave_path: &str,
     container_name_uuid: String,
-    publishing_ports: Vec<u32>,
-    // ...
-) -> Result<Vec<(u16, u16)>> {
-    let port_map = prepare_port_map(publishing_ports).await;
-
+    port_map: Vec<(u16, u16)>,
+) -> Result<i32> {
     let port_maping_string = port_map
         .iter()
         .map(|(host, container)| format!("-p {host}:{container}"))
@@ -23,12 +18,17 @@ pub async fn deploy_enclave(
         --device /dev/sgx/enclave --device /dev/sgx/provision {port_maping_string} noormohammedb/occlum-enclave:v1"#
     );
 
-    let _child = Command::new("sh")
+    let mut child = Command::new("sh")
         .arg("-c")
         .arg(docker_deploy_str)
         .spawn()?;
 
-    Ok(port_map)
+    let exit = child.wait()?;
+    let exit_code = exit
+        .code()
+        .ok_or(anyhow!("No exit code, process terminated by a signal"))?;
+
+    Ok(exit_code)
 }
 
 pub fn delete_enclave(container_name_uuid: String) -> Result<()> {

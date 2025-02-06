@@ -5,40 +5,43 @@ pub mod global;
 pub mod grpc;
 pub mod utils;
 
+use data::App;
 use detee_shared::pb::brain::brain_message_app;
-use detee_shared::pb::brain::daemon_message_app;
 use detee_shared::pb::brain::AppContract;
 use detee_shared::pb::brain::BrainMessageApp;
 use detee_shared::pb::brain::DaemonMessageApp;
 use detee_shared::pb::brain::MappedPort;
 use detee_shared::pb::brain::NewAppRes;
 use detee_shared::types::brain::AppDeployConfig;
+use log::info;
 use std::time::Duration;
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::mpsc::Sender;
 use tokio::time::sleep;
 
 use utils::cleanup_enclave_disk_and_package;
-use utils::handle_package;
 
-pub use crate::config::Config;
-pub use crate::data::DaemonState;
+pub use crate::config::HostConfig;
+pub use crate::data::HostResources;
 
 #[derive(Debug)]
 pub struct AppHandler {
     pub receiver: Receiver<BrainMessageApp>,
     pub sender: Sender<DaemonMessageApp>,
-    pub config: Config,
-    pub data: DaemonState,
+    pub host_config: HostConfig,
+    pub host_resource: HostResources,
 }
 
 impl AppHandler {
     pub fn new(receiver: Receiver<BrainMessageApp>, sender: Sender<DaemonMessageApp>) -> Self {
+        // TODO: load from config and resources from file,
+        //       if not found use default and save host resources to file
+
         Self {
             receiver,
             sender,
-            config: Config::default(),
-            data: DaemonState::default(),
+            host_config: HostConfig::default(),
+            host_resource: HostResources::default(),
         }
     }
 
@@ -50,11 +53,11 @@ impl AppHandler {
         while let Some(brain_msg) = self.receiver.recv().await {
             match brain_msg.msg {
                 Some(brain_message_app::Msg::NewAppReq(msg)) => {
-                    self.handle_new_container_req(msg.into()).await;
+                    self.handle_new_app_req(msg.into()).await;
                 }
                 Some(brain_message_app::Msg::DeleteAppReq(msg)) => {
                     let app_id = msg.uuid;
-                    self.handle_del_container_req(app_id).await;
+                    self.handle_del_app_req(app_id).await;
                 }
                 None => {
                     log::error!("Brain disconnected");
@@ -64,75 +67,49 @@ impl AppHandler {
         }
     }
 
-    async fn handle_new_container_req(&mut self, new_container_req: AppDeployConfig) {
-        let container_uuid = new_container_req.uuid.clone();
+    async fn handle_new_app_req(&mut self, new_app_req: AppDeployConfig) {
+        let uuid = new_app_req.uuid.clone();
+        let app_result = App::new(new_app_req, &self.host_config, &mut self.host_resource).await;
 
-        let unarchive_dir = match handle_package(
-            new_container_req.package_url.clone(),
-            container_uuid.clone(),
-        )
-        .await
-        {
-            Ok(unarchive_dir) => unarchive_dir,
+        match app_result {
+            Ok(app) => {
+                // TODO: update host resources to brain
+                self.send_node_resources().await;
+
+                info!("Succesfully started VM {uuid}");
+                let res = NewAppRes {
+                    uuid,
+                    status: "success".to_string(),
+                    error: "".to_string(),
+                    mapped_ports: app.mapped_ports.into_iter().map(MappedPort::from).collect(),
+                    ip_address: self.host_config.host_ip_address.clone(),
+                };
+                let _ = self.sender.send(res.into()).await;
+            }
             Err(e) => {
-                let res = DaemonMessageApp {
-                    msg: Some(daemon_message_app::Msg::NewAppRes(NewAppRes {
-                        uuid: new_container_req.uuid,
-                        status: "failed".to_string(),
-                        error: e.to_string(),
-                        ..Default::default()
-                    })),
+                let res = NewAppRes {
+                    uuid,
+                    status: "failed".to_string(),
+                    error: e.to_string(),
+                    ..Default::default()
                 };
 
-                println!("sending response {:?}", res);
-                let _ = self.sender.send(res).await;
-                return;
+                log::error!("sending response {:?}", res);
+                let _ = self.sender.send(res.into()).await;
             }
         };
-
-        let mapped_ports = match self
-            .data
-            .create_new_container(new_container_req, unarchive_dir)
-            .await
-        {
-            Ok(mapped_ports) => mapped_ports.into_iter().map(MappedPort::from).collect(),
-            Err(e) => {
-                let res = DaemonMessageApp {
-                    msg: Some(daemon_message_app::Msg::NewAppRes(NewAppRes {
-                        uuid: container_uuid,
-                        status: "failed".to_string(),
-                        error: e.to_string(),
-                        ..Default::default()
-                    })),
-                };
-
-                println!("sending response {:?}", res);
-                let _ = self.sender.send(res).await;
-                return;
-            }
-        };
-
-        let res = DaemonMessageApp {
-            msg: Some(daemon_message_app::Msg::NewAppRes(NewAppRes {
-                uuid: container_uuid,
-                status: "Success".to_string(),
-                error: "".to_string(),
-                ip_address: "".to_string(),
-                mapped_ports,
-            })),
-        };
-
-        println!("sending response {:?}", res);
-        let _ = self.sender.send(res).await;
     }
 
-    async fn handle_del_container_req(&mut self, container_uuid: String) {
-        if let Err(e) = self.data.delete_container(container_uuid.clone()).await {
-            log::error!("Failed to delete container:\n{e}");
-        }
+    async fn handle_del_app_req(&mut self, container_uuid: String) {
+        // if let Err(e) = self.data.delete_container(container_uuid.clone()).await { log::error!("Failed to delete container:\n{e}"); }
+
         if let Err(er) = cleanup_enclave_disk_and_package(container_uuid).await {
             log::error!("Failed to cleanup disk:\n{er}");
         };
+    }
+
+    async fn send_node_resources(&self) {
+        // TODO: send host resources to brain
     }
 }
 
@@ -145,17 +122,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (brain_msg_tx, brain_msg_rx) = tokio::sync::mpsc::channel(6);
         let (daemon_msg_tx, daemon_msg_rx) = tokio::sync::mpsc::channel(6);
 
-        let mut container_handler = AppHandler::new(brain_msg_rx, daemon_msg_tx.clone());
-        let brain_url = container_handler.config.brain_url.clone();
+        let mut app_handler = AppHandler::new(brain_msg_rx, daemon_msg_tx.clone());
+        let brain_url = app_handler.host_config.brain_url.clone();
 
-        match grpc::register_node(&container_handler.config).await {
-            Ok(container_contracts) => container_handler.handle_contracts(container_contracts),
+        match grpc::register_node(&app_handler.host_config).await {
+            Ok(app_contracts) => app_handler.handle_contracts(app_contracts),
 
             Err(e) => log::error!("Failed to connect to brain: {e}"),
         }
 
         tokio::spawn(async move {
-            container_handler.run().await;
+            app_handler.run().await;
         });
 
         log::info!("Connecting to brain...");
