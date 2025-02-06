@@ -15,7 +15,7 @@ pub async fn deploy_enclave(
 
     info!("Deploying enclave: {:?}", enclave_path);
     let docker_deploy_str = format!(
-        r#"docker run --name {container_name_uuid} -v {enclave_path}/enclave_packager:/enclave_packager \
+        r#"docker run -d --name {container_name_uuid} -v {enclave_path}/enclave_packager:/enclave_packager \
         --device /dev/sgx/enclave --device /dev/sgx/provision {port_maping_string} noormohammedb/occlum-enclave:v1"#
     );
 
