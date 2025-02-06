@@ -6,5 +6,11 @@ pub const PACKAGE_ARCHIVE_DIR_PATH: &str = "./enclave_archives";
 pub const PACKAGE_DIR_PATH: &str = "./enclaves";
 
 pub const APP_NAME_PREFIX: &str = "dtpm";
-// TODO: handle this home directory properly
-pub const APP_CONFIG_DIR: &str = "~/.dtpm/app_daemon/";
+
+const DETEE_DIR_ENV_NAME: &str = "DETEE_DIR";
+
+// TODO: try lazy static later
+pub fn app_config_dir() -> String {
+    let home = home::home_dir().unwrap().to_string_lossy().into_owned();
+    std::env::var(DETEE_DIR_ENV_NAME).unwrap_or(format!("{home}/.detee/app_daemon/"))
+}

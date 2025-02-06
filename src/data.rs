@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::container::delete_enclave;
 use crate::container::deploy_enclave;
-use crate::global::APP_CONFIG_DIR;
+use crate::global::app_config_dir;
 use crate::global::APP_NAME_PREFIX;
 use crate::utils::handle_package;
 use crate::utils::prepare_port_map;
@@ -100,7 +100,10 @@ impl App {
     }
 
     fn write_config(&self) -> Result<()> {
-        let mut file = File::create(APP_CONFIG_DIR.to_string() + &self.uuid + ".yaml")?;
+        let app_config_dir = app_config_dir();
+        std::fs::create_dir_all(&app_config_dir)?;
+
+        let mut file = File::create(app_config_dir + &self.uuid + ".yaml")?;
         file.write_all(serde_yml::to_string(self)?.as_bytes())?;
         Ok(())
     }

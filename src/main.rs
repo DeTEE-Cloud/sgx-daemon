@@ -14,7 +14,7 @@ use detee_shared::pb::brain::DaemonMessageApp;
 use detee_shared::pb::brain::MappedPort;
 use detee_shared::pb::brain::NewAppRes;
 use detee_shared::types::brain::AppDeployConfig;
-use global::APP_CONFIG_DIR;
+use global::app_config_dir;
 use log::info;
 use std::time::Duration;
 use tokio::sync::mpsc::Receiver;
@@ -106,10 +106,13 @@ impl AppHandler {
     }
 
     async fn handle_del_app_req(&mut self, uuid: String) -> Result<()> {
-        let content = std::fs::read_to_string(APP_CONFIG_DIR.to_string() + &uuid + ".yaml")?;
+        let app_config_dir = app_config_dir();
+        let app_handle_file_name = format!("{app_config_dir}{}.yaml", &uuid);
+        let content = std::fs::read_to_string(&app_handle_file_name)?;
         let app_instance: App = serde_yml::from_str(&content)?;
 
         app_instance.delete_app(&mut self.host_resource).await?;
+        std::fs::remove_file(&app_handle_file_name)?;
 
         if let Err(er) = cleanup_enclave_disk_and_package(uuid).await {
             log::error!("Failed to cleanup disk:\n{er}");
