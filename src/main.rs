@@ -16,6 +16,7 @@ use detee_shared::pb::brain::NewAppRes;
 use detee_shared::types::brain::AppDeployConfig;
 use log::info;
 use log::warn;
+use std::collections::HashSet;
 use std::time::Duration;
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::mpsc::Sender;
@@ -63,8 +64,21 @@ impl AppHandler {
         }
     }
 
-    fn handle_contracts(&mut self, contracts: Vec<AppContract>) {
-        dbg!(&contracts);
+    async fn handle_contracts(&mut self, contracts: Vec<AppContract>) {
+        let apps_in_host = self.host_resource.existing_apps.clone();
+        let apps_in_brain: HashSet<String> = contracts
+            .iter()
+            .map(|contact| contact.uuid.clone())
+            .collect();
+
+        let deleted_apps: HashSet<String> =
+            apps_in_host.difference(&apps_in_brain).cloned().collect();
+
+        for uuid in deleted_apps {
+            if let Err(e) = self.handle_del_app_req(uuid.clone()).await {
+                log::error!("Failed to delete app: {e}");
+            }
+        }
     }
 
     async fn run(mut self) {
@@ -154,7 +168,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let brain_url = app_handler.host_config.brain_url.clone();
 
         match grpc::register_node(&app_handler.host_config).await {
-            Ok(app_contracts) => app_handler.handle_contracts(app_contracts),
+            Ok(app_contracts) => app_handler.handle_contracts(app_contracts).await,
 
             Err(e) => log::error!("Failed to connect to brain: {e}"),
         }

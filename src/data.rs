@@ -66,11 +66,10 @@ impl HostResources {
         for (port, _) in app.mapped_ports.iter() {
             self.reserved_host_ports.remove(port);
         }
-        let removed_existing_app = self.existing_apps.take(&app.uuid).ok_or_else(|| {
+        self.existing_apps.take(&app.uuid).ok_or_else(|| {
             log::error!("App \"{}\" not found", app.uuid);
             anyhow!("App \"{}\" not found", app.uuid)
         })?;
-        dbg!(removed_existing_app, &self.existing_apps);
 
         self.save_to_disk()
     }
