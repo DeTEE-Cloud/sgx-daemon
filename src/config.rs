@@ -1,4 +1,7 @@
-#[derive(Debug)]
+use anyhow::Result;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Serialize, Deserialize)]
 pub struct HostConfig {
     pub brain_url: String,
     pub host_ip_address: String,
@@ -13,6 +16,7 @@ pub struct HostConfig {
     pub delete_archive: bool,
 }
 
+/*
 impl Default for HostConfig {
     fn default() -> Self {
         // TODO: load from config file
@@ -39,5 +43,15 @@ impl Default for HostConfig {
 
             delete_archive: true,
         }
+    }
+}
+*/
+
+impl HostConfig {
+    pub fn load_from_disk(path: &str) -> Result<Self> {
+        let content = std::fs::read_to_string(path)?;
+        let config: Self = serde_yml::from_str(&content)?;
+
+        Ok(config)
     }
 }

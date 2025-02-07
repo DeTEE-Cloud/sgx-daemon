@@ -14,8 +14,8 @@ use detee_shared::pb::brain::DaemonMessageApp;
 use detee_shared::pb::brain::MappedPort;
 use detee_shared::pb::brain::NewAppRes;
 use detee_shared::types::brain::AppDeployConfig;
-use global::app_config_dir;
 use log::info;
+use log::warn;
 use std::time::Duration;
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::mpsc::Sender;
@@ -25,6 +25,8 @@ use utils::cleanup_enclave_disk_and_package;
 
 pub use crate::config::HostConfig;
 pub use crate::data::HostResources;
+
+use global::APP_CONFIG_DIR;
 
 #[derive(Debug)]
 pub struct AppHandler {
@@ -39,11 +41,24 @@ impl AppHandler {
         // TODO: load from config and resources from file,
         //       if not found use default and save host resources to file
 
+        let host_config = match HostConfig::load_from_disk(&APP_CONFIG_DIR) {
+            Ok(config) => config,
+            Err(e) => panic!("Could not load config: {e:?}"),
+        };
+        let host_resource = match HostResources::load_from_disk() {
+            Ok(res) => res,
+            Err(e) => {
+                warn!("Could not load resources from disk: {e:?}");
+                info!("Creating new resource calculator.");
+                HostResources::new()
+            }
+        };
+
         Self {
             receiver,
             sender,
-            host_config: HostConfig::default(),
-            host_resource: HostResources::default(),
+            host_config,
+            host_resource,
         }
     }
 
@@ -106,8 +121,7 @@ impl AppHandler {
     }
 
     async fn handle_del_app_req(&mut self, uuid: String) -> Result<()> {
-        let app_config_dir = app_config_dir();
-        let app_handle_file_name = format!("{app_config_dir}{}.yaml", &uuid);
+        let app_handle_file_name = format!("{}{}.yaml", *APP_CONFIG_DIR, &uuid);
         let content = std::fs::read_to_string(&app_handle_file_name)?;
         let app_instance: App = serde_yml::from_str(&content)?;
 

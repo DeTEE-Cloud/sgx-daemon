@@ -9,25 +9,57 @@ use serde::{Deserialize, Serialize};
 
 use crate::container::delete_enclave;
 use crate::container::deploy_enclave;
-use crate::global::app_config_dir;
-use crate::global::APP_NAME_PREFIX;
 use crate::utils::handle_package;
 use crate::utils::prepare_port_map;
 use crate::HostConfig;
 
-#[derive(Debug, Default)]
+use crate::global::APP_CONFIG_DIR;
+use crate::global::APP_NAME_PREFIX;
+use crate::global::USED_RESOURCES;
+
+#[derive(Debug, Default, Deserialize, Serialize)]
 pub struct HostResources {
     pub existing_apps: HashSet<String>,
     pub reserved_vcpus: u32,
-    pub reserved_memory: u32,
+    pub reserved_memory_mb: u32,
+    pub reserved_disk_mb: u32,
     pub reserved_host_ports: HashSet<u16>,
 }
 
 impl HostResources {
+    pub fn new() -> Self {
+        // TODO: compute host resources
+        Self::default()
+    }
+
     // TODO: implement load and save
+    fn save_to_disk(&self) -> Result<()> {
+        let mut file = File::create(&*USED_RESOURCES)?;
+        file.write_all(serde_yml::to_string(self)?.as_bytes())?;
+        Ok(())
+    }
+
+    pub fn load_from_disk() -> Result<Self> {
+        let content = std::fs::read_to_string(&*USED_RESOURCES)?;
+        let res: Self = serde_yml::from_str(&content)?;
+        Ok(res)
+    }
+
+    pub fn reserve_resources(&mut self, app: &App) -> Result<()> {
+        self.reserved_memory_mb += app.app_resource.memory_mb;
+        self.reserved_vcpus += app.app_resource.vcpu;
+        self.reserved_disk_mb += app.app_resource.disk_mb;
+
+        for (_, port) in app.mapped_ports.iter() {
+            self.reserved_host_ports.insert(*port);
+        }
+        self.existing_apps.insert(app.uuid.clone());
+
+        self.save_to_disk()
+    }
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct App {
     pub uuid: String,
     pub name: String,
@@ -58,7 +90,7 @@ impl App {
         }
         if host_config.max_mem_reservation_mb
             < host_resource
-                .reserved_memory
+                .reserved_memory_mb
                 .saturating_add(new_app_req.resource.memory_mb)
         {
             return Err(anyhow!("not enough memory available"));
@@ -96,14 +128,15 @@ impl App {
             .existing_apps
             .insert(app_instance.uuid.clone());
 
+        host_resource.reserve_resources(&app_instance)?;
+
         Ok(app_instance)
     }
 
     fn write_config(&self) -> Result<()> {
-        let app_config_dir = app_config_dir();
-        std::fs::create_dir_all(&app_config_dir)?;
+        std::fs::create_dir_all(&*APP_CONFIG_DIR)?;
 
-        let mut file = File::create(app_config_dir + &self.uuid + ".yaml")?;
+        let mut file = File::create(format!("{}{}.yaml", *APP_CONFIG_DIR, &self.uuid))?;
         file.write_all(serde_yml::to_string(self)?.as_bytes())?;
         Ok(())
     }
