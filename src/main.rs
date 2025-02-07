@@ -27,6 +27,7 @@ pub use crate::config::HostConfig;
 pub use crate::data::HostResources;
 
 use global::APP_CONFIG_DIR;
+use global::DAEMON_CONFIG_DIR;
 
 #[derive(Debug)]
 pub struct AppHandler {
@@ -41,7 +42,7 @@ impl AppHandler {
         // TODO: load from config and resources from file,
         //       if not found use default and save host resources to file
 
-        let host_config = match HostConfig::load_from_disk(&APP_CONFIG_DIR) {
+        let host_config = match HostConfig::load_from_disk(&DAEMON_CONFIG_DIR) {
             Ok(config) => config,
             Err(e) => panic!("Could not load config: {e:?}"),
         };

@@ -19,6 +19,11 @@ pub static USED_RESOURCES: LazyLock<String> = LazyLock::new(|| {
         .unwrap_or(format!("{home}/.detee/app_daemon/used_resources.yaml"))
 });
 
+pub static DAEMON_CONFIG_DIR: LazyLock<String> = LazyLock::new(|| {
+    let home = home::home_dir().unwrap().to_string_lossy().into_owned();
+    std::env::var(DETEE_DIR_ENV_NAME).unwrap_or(format!("{home}/.detee/app_daemon/config.yaml"))
+});
+
 pub static APP_CONFIG_DIR: LazyLock<String> = LazyLock::new(|| {
     let home = home::home_dir().unwrap().to_string_lossy().into_owned();
     std::env::var(DETEE_DIR_ENV_NAME).unwrap_or(format!("{home}/.detee/app_daemon/deployed_apps/"))
