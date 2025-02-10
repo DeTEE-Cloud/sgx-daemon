@@ -15,14 +15,17 @@ tar = "0.4.43"
 anyhow = "1.0.95"
 rand = "0.8.5"
 tokio-stream = "0.1.17"
-
-detee-shared = { git = "ssh://git@gitea.detee.cloud/noormohammedb/detee-shared", branch = "stable_01" }
-# detee-shared = { path = "../detee-shared" }
 log = "0.4.25"
 serde = "1.0.217"
 serde_json = "1.0.138"
 serde_yml = "0.0.12"
 home = "0.5.11"
+ed25519-dalek = { version = "2.1.1", features = ["rand_core"] }
+bs58 = "0.5.1"
+chrono = "0.4.39"
+
+detee-shared = { git = "ssh://git@gitea.detee.cloud/noormohammedb/detee-shared", branch = "stable_01" }
+# detee-shared = { path = "../detee-shared" }
 
 [build-dependencies]
 tonic-build = "0.12.3"

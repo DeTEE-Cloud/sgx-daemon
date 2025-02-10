@@ -15,7 +15,7 @@ use crate::HostConfig;
 
 use crate::global::APP_CONFIG_DIR;
 use crate::global::APP_NAME_PREFIX;
-use crate::global::USED_RESOURCES;
+use crate::global::USED_RESOURCES_PATH;
 
 #[derive(Debug, Default, Deserialize, Serialize)]
 pub struct HostResources {
@@ -34,13 +34,13 @@ impl HostResources {
 
     // TODO: implement load and save
     fn save_to_disk(&self) -> Result<()> {
-        let mut file = File::create(&*USED_RESOURCES)?;
+        let mut file = File::create(&*USED_RESOURCES_PATH)?;
         file.write_all(serde_yml::to_string(self)?.as_bytes())?;
         Ok(())
     }
 
     pub fn load_from_disk() -> Result<Self> {
-        let content = std::fs::read_to_string(&*USED_RESOURCES)?;
+        let content = std::fs::read_to_string(&*USED_RESOURCES_PATH)?;
         let res: Self = serde_yml::from_str(&content)?;
         Ok(res)
     }

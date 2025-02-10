@@ -28,7 +28,7 @@ pub use crate::config::HostConfig;
 pub use crate::data::HostResources;
 
 use global::APP_CONFIG_DIR;
-use global::DAEMON_CONFIG_DIR;
+use global::DAEMON_CONFIG_PATH;
 
 #[derive(Debug)]
 pub struct AppHandler {
@@ -43,7 +43,7 @@ impl AppHandler {
         // TODO: load from config and resources from file,
         //       if not found use default and save host resources to file
 
-        let host_config = match HostConfig::load_from_disk(&DAEMON_CONFIG_DIR) {
+        let host_config = match HostConfig::load_from_disk(&DAEMON_CONFIG_PATH) {
             Ok(config) => config,
             Err(e) => panic!("Could not load config: {e:?}"),
         };
@@ -167,8 +167,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut app_handler = AppHandler::new(brain_msg_rx, daemon_msg_tx.clone());
         let brain_url = app_handler.host_config.brain_url.clone();
 
+        let mut contracts = vec![];
         match grpc::register_node(&app_handler.host_config).await {
-            Ok(app_contracts) => app_handler.handle_contracts(app_contracts).await,
+            Ok(app_contracts) => {
+                contracts.append(&mut app_contracts.iter().map(|c| c.uuid.clone()).collect());
+                app_handler.handle_contracts(app_contracts).await
+            }
 
             Err(e) => log::error!("Failed to connect to brain: {e}"),
         }
@@ -183,6 +187,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             brain_msg_tx,
             daemon_msg_rx,
             daemon_msg_tx,
+            app_contracts_uuid: contracts,
         })
         .await
         {

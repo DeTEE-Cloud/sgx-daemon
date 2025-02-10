@@ -8,16 +8,20 @@ use tokio::sync::mpsc::Sender;
 use tokio::task::JoinSet;
 use tokio_stream::wrappers::ReceiverStream;
 use tokio_stream::StreamExt;
+use tonic::metadata::AsciiMetadataValue;
 use tonic::transport::Channel;
+use tonic::Request;
 
+use crate::global::IP_INFO;
+use crate::global::PUBLIC_KEY;
 use crate::global::{ADMIN_PUBKEY, NODE_PUBKEY};
-use crate::utils::IP_INFO;
 
 pub struct ConnectionData {
     pub brain_url: String,
     pub brain_msg_tx: Sender<BrainMessageApp>,
     pub daemon_msg_rx: Receiver<DaemonMessageApp>,
     pub daemon_msg_tx: Sender<DaemonMessageApp>,
+    pub app_contracts_uuid: Vec<String>,
 }
 
 pub async fn register_node(config: &crate::HostConfig) -> Result<Vec<AppContract>> {
@@ -34,9 +38,20 @@ pub async fn register_node(config: &crate::HostConfig) -> Result<Vec<AppContract
         country: IP_INFO.country.clone(),
     };
 
+    let pubkey = PUBLIC_KEY.clone();
+    let timestamp = chrono::Utc::now().to_rfc3339();
+    let signature = crate::global::sign_message(&format!("{timestamp}{req:?}"))?;
+    let timestamp: AsciiMetadataValue = timestamp.parse()?;
+    let pubkey: AsciiMetadataValue = pubkey.parse()?;
+    let signature: AsciiMetadataValue = signature.parse()?;
+    let mut req = Request::new(req);
+    req.metadata_mut().insert("timestamp", timestamp);
+    req.metadata_mut().insert("pubkey", pubkey);
+    req.metadata_mut().insert("request-signature", signature);
+
     let mut container_contracts = vec![];
 
-    let mut grpc_stream = client.register_node(req).await?.into_inner();
+    let mut grpc_stream = client.register_app_node(req).await?.into_inner();
     while let Some(stream_update) = grpc_stream.next().await {
         match stream_update {
             Ok(contract) => {
@@ -60,7 +75,11 @@ pub async fn connect_and_run(conn_data: ConnectionData) -> Result<()> {
 
     let mut streaming_tasks = JoinSet::new();
 
-    streaming_tasks.spawn(receive_messages(client.clone(), conn_data.brain_msg_tx));
+    streaming_tasks.spawn(receive_messages(
+        client.clone(),
+        conn_data.app_contracts_uuid.clone(),
+        conn_data.brain_msg_tx,
+    ));
     streaming_tasks.spawn(send_messages(
         client.clone(),
         conn_data.daemon_msg_rx,
@@ -74,6 +93,7 @@ pub async fn connect_and_run(conn_data: ConnectionData) -> Result<()> {
 
 pub async fn receive_messages(
     mut client: BrainAppDaemonClient<Channel>,
+    _contracts: Vec<String>,
     tx: Sender<BrainMessageApp>,
 ) -> Result<()> {
     let pubkey = NODE_PUBKEY.to_string();

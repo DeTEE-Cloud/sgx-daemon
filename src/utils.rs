@@ -4,15 +4,12 @@ use rand::Rng;
 use reqwest::Client;
 use std::io::BufReader;
 use std::path::Path;
-use std::sync::LazyLock;
 use tar::Archive;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
 use tokio::{fs, fs::File};
 
 use crate::global::{PACKAGE_ARCHIVE_DIR_PATH, PACKAGE_ARCHIVE_POSTFIX, PACKAGE_DIR_PATH};
-
-pub static IP_INFO: LazyLock<IPInfo> = LazyLock::new(|| get_ip_info().unwrap());
 
 pub async fn handle_package(
     package_url: String,
@@ -89,19 +86,6 @@ async fn is_port_available(port: u16) -> bool {
     TcpListener::bind(&format!("127.0.0.1:{}", port))
         .await
         .is_ok()
-}
-#[derive(serde::Deserialize, Clone)]
-pub struct IPInfo {
-    pub country: String,
-    pub region: String,
-    pub city: String,
-    pub ip: String,
-}
-
-fn get_ip_info() -> anyhow::Result<IPInfo> {
-    let body = reqwest::blocking::get("https://ipinfo.io/".to_string())?.text()?;
-    log::info!("Got the following data from ipinfo.io: {body}");
-    Ok(serde_json::de::from_str(&body)?)
 }
 
 pub async fn cleanup_enclave_disk_and_package(container_uuid: String) -> Result<()> {
