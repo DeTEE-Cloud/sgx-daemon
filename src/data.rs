@@ -81,7 +81,7 @@ pub struct App {
     pub name: String,
     pub package_path: String,
     pub status: String,
-    pub admin: String,
+    pub owner_wallet: String,
     pub app_resource: ResourceConfig,
     pub mapped_ports: Vec<(u16, u16)>,
 }
@@ -135,7 +135,7 @@ impl App {
             name: app_name,
             package_path: unarchive_dir,
             status: "running".to_string(),
-            admin: new_app_req.admin_pubkey,
+            owner_wallet: new_app_req.owner_wallet,
             app_resource: new_app_req.resource,
             mapped_ports,
         };
