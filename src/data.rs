@@ -1,6 +1,6 @@
 use anyhow::{anyhow, Result};
-use detee_shared::types::brain::AppDeployConfig;
-use detee_shared::types::brain::Resource as ResourceConfig;
+use detee_shared::sgx::types::brain::AppDeployConfig;
+use detee_shared::sgx::types::brain::Resource as ResourceConfig;
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::Write;
@@ -81,7 +81,7 @@ pub struct App {
     pub name: String,
     pub package_path: String,
     pub status: String,
-    pub owner_wallet: String,
+    pub admin_pubkey: String,
     pub app_resource: ResourceConfig,
     pub mapped_ports: Vec<(u16, u16)>,
 }
@@ -135,7 +135,7 @@ impl App {
             name: app_name,
             package_path: unarchive_dir,
             status: "running".to_string(),
-            owner_wallet: new_app_req.owner_wallet,
+            admin_pubkey: new_app_req.admin_pubkey,
             app_resource: new_app_req.resource,
             mapped_ports,
         };

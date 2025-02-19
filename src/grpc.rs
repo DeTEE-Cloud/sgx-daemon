@@ -1,6 +1,6 @@
 use anyhow::Result;
-use detee_shared::pb::brain::brain_app_daemon_client::BrainAppDaemonClient;
-use detee_shared::pb::brain::{
+use detee_shared::sgx::pb::brain::brain_app_daemon_client::BrainAppDaemonClient;
+use detee_shared::sgx::pb::brain::{
     AppContract, BrainMessageApp, DaemonAuth, DaemonMessageApp, RegisterAppNodeReq,
 };
 use tokio::sync::mpsc::Receiver;
@@ -30,7 +30,7 @@ pub async fn register_node(config: &crate::HostConfig) -> Result<Vec<AppContract
 
     let req = RegisterAppNodeReq {
         node_pubkey: PUBLIC_KEY.to_string(),
-        owner_pubkey: config.owner_wallet.clone(),
+        operator_pubkey: config.operator_pubkey.clone(),
         main_ip: IP_INFO.ip.clone(),
         city: IP_INFO.city.clone(),
         region: IP_INFO.region.clone(),
@@ -138,7 +138,7 @@ pub async fn send_messages(
 ) -> Result<()> {
     let rx_stream = ReceiverStream::new(rx);
     tx.send(DaemonMessageApp {
-        msg: Some(detee_shared::pb::brain::daemon_message_app::Msg::Auth(
+        msg: Some(detee_shared::sgx::pb::brain::daemon_message_app::Msg::Auth(
             sign_stream_auth(contracts)?,
         )),
     })

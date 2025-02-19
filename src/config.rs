@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 pub struct HostConfig {
     pub brain_url: String,
     pub host_ip_address: String,
-    pub owner_wallet: String,
+    pub operator_pubkey: String,
     pub max_cores_per_app: u32,
     pub max_vcpu_reservation: u32,
     pub max_mem_reservation_mb: u32,
