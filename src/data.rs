@@ -17,7 +17,7 @@ use crate::global::APP_CONFIG_DIR;
 use crate::global::APP_NAME_PREFIX;
 use crate::global::USED_RESOURCES_PATH;
 
-#[derive(Debug, Default, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct HostResources {
     pub existing_apps: HashSet<String>,
     pub reserved_vcpus: u32,

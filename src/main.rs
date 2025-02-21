@@ -9,11 +9,13 @@ use anyhow::Result;
 use data::App;
 use detee_shared::sgx::pb::brain::brain_message_app;
 use detee_shared::sgx::pb::brain::AppContract;
+use detee_shared::sgx::pb::brain::AppNodeResources;
 use detee_shared::sgx::pb::brain::BrainMessageApp;
 use detee_shared::sgx::pb::brain::DaemonMessageApp;
 use detee_shared::sgx::pb::brain::MappedPort;
 use detee_shared::sgx::pb::brain::NewAppRes;
 use detee_shared::sgx::types::brain::AppDeployConfig;
+use global::PUBLIC_KEY;
 use log::info;
 use log::warn;
 use std::collections::HashSet;
@@ -82,6 +84,8 @@ impl AppHandler {
     }
 
     async fn run(mut self) {
+        sleep(Duration::from_millis(500)).await;
+        self.send_node_resources().await;
         while let Some(brain_msg) = self.receiver.recv().await {
             match brain_msg.msg {
                 Some(brain_message_app::Msg::NewAppReq(msg)) => {
@@ -150,8 +154,31 @@ impl AppHandler {
         Ok(())
     }
 
-    async fn send_node_resources(&self) {
-        // TODO: send host resources to brain
+    async fn send_node_resources(&mut self) {
+        let host_config = self.host_config.clone();
+        let host_resource = self.host_resource.clone();
+
+        let node_pubkey = PUBLIC_KEY.to_string();
+        let avail_no_of_port = 65535
+            - (1024
+                + host_config.reserved_no_of_port
+                + host_resource.reserved_host_ports.len() as u32);
+        let avail_vcpus = host_config.max_vcpu_reservation - host_resource.reserved_vcpus;
+        let avail_memory_mb = host_config.max_mem_reservation_mb - host_resource.reserved_memory_mb;
+        let avail_storage_mb = host_config.max_disk_reservation_mb - host_resource.reserved_disk_mb;
+        let max_ports_per_app = host_config.max_ports_per_app;
+
+        let resource_update = AppNodeResources {
+            node_pubkey,
+            avail_no_of_port,
+            avail_vcpus,
+            avail_memory_mb,
+            avail_storage_mb,
+            max_ports_per_app,
+        };
+
+        log::debug!("sending node resources on brain: {resource_update:?}");
+        let _ = self.sender.send(resource_update.into()).await;
     }
 }
 
