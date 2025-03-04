@@ -119,11 +119,10 @@ impl App {
         let mapped_ports = prepare_port_map(new_app_req.resource.port.clone()).await;
         let app_name = format!("{APP_NAME_PREFIX}-{app_uuid}");
 
-        let unarchive_dir =
+        let package_path =
             handle_package(package_url, app_uuid.clone(), host_config.delete_archive).await?;
 
-        let exit_code =
-            deploy_enclave(&unarchive_dir, app_name.clone(), mapped_ports.clone()).await?;
+        let exit_code = deploy_enclave(&package_path, app_name.clone(), mapped_ports.clone())?;
 
         if exit_code != 0 {
             // TODO: cleanup unarchive_dir
@@ -133,7 +132,7 @@ impl App {
         let app_instance = Self {
             uuid: app_uuid,
             name: app_name,
-            package_path: unarchive_dir,
+            package_path,
             status: "running".to_string(),
             admin_pubkey: new_app_req.admin_pubkey,
             app_resource: new_app_req.resource,

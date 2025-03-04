@@ -13,7 +13,8 @@ pub const APP_NAME_PREFIX: &str = "dtpm";
 
 const DETEE_DIR_ENV_NAME: &str = "DETEE_DIR";
 
-pub static IP_INFO: LazyLock<IPInfo> = LazyLock::new(|| get_ip_info().unwrap());
+pub static IP_INFO: LazyLock<IPInfo> =
+    LazyLock::new(|| tokio::task::block_in_place(|| get_ip_info().unwrap()));
 
 pub static USED_RESOURCES_PATH: LazyLock<String> = LazyLock::new(|| {
     let home = home::home_dir().unwrap().to_string_lossy().into_owned();

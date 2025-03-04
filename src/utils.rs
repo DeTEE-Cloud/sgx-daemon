@@ -35,15 +35,36 @@ pub async fn handle_package(
         return Err(anyhow!("Error: file not an archive: {er:?}"));
     };
 
-    let unarchive_dir = format!("{PACKAGE_DIR_PATH}/{}", container_uuid);
+    let unarchive_dir = format!("{PACKAGE_DIR_PATH}/{container_uuid}");
     fs::create_dir_all(Path::new(&unarchive_dir)).await?;
+
+    let top_level_directory = get_top_level_dir(file_path.to_string_lossy().to_string())
+        .ok_or(anyhow!("Error: failed get toplevel directory"))?;
+
     archive.unpack(&unarchive_dir)?;
 
     if delete_archive {
         let _ = fs::remove_file(file_path).await;
     }
 
-    Ok(unarchive_dir)
+    Ok(format!("{unarchive_dir}/{top_level_directory}"))
+}
+
+fn get_top_level_dir(file_path: String) -> Option<String> {
+    let file = std::fs::File::open(file_path).ok()?;
+    let reader = BufReader::new(file);
+    let mut archive = Archive::new(GzDecoder::new(reader));
+
+    archive.entries().ok()?.flatten().find_map(|entry| {
+        entry
+            .path()
+            .ok()?
+            .components()
+            .next()?
+            .as_os_str()
+            .to_str()
+            .map(String::from)
+    })
 }
 
 pub async fn download_file(url: &str, file_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
