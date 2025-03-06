@@ -14,7 +14,11 @@ pub fn deploy_enclave(
         .collect::<Vec<_>>()
         .join(" ");
 
-    info!("Deploying enclave: {:?}", enclave_path);
+    info!(
+        "Deploying enclave: {:?} with hratls: {:?}",
+        enclave_path, hratls_pubkey
+    );
+    // TODO: docker limit resources
     let docker_deploy_str = format!(
         r#"docker run -d --name {container_name_uuid} -v {enclave_path}:/enclave_package \
         --device /dev/sgx/enclave --device /dev/sgx/provision \
