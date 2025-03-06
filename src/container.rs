@@ -6,6 +6,7 @@ pub fn deploy_enclave(
     enclave_path: &str,
     container_name_uuid: String,
     port_map: Vec<(u16, u16)>,
+    hratls_pubkey: String,
 ) -> Result<i32> {
     let port_maping_string = port_map
         .iter()
@@ -15,8 +16,9 @@ pub fn deploy_enclave(
 
     info!("Deploying enclave: {:?}", enclave_path);
     let docker_deploy_str = format!(
-        r#"docker run -d --name {container_name_uuid} -v {enclave_path}:/enclave_packager \
-        --device /dev/sgx/enclave --device /dev/sgx/provision {port_maping_string} noormohammedb/occlum-enclave:v1"#
+        r#"docker run -d --name {container_name_uuid} -v {enclave_path}:/enclave_package \
+        --device /dev/sgx/enclave --device /dev/sgx/provision \
+        {port_maping_string} noormohammedb/occlum-enclave:v1 {hratls_pubkey}"#
     );
 
     let mut child = Command::new("sh")

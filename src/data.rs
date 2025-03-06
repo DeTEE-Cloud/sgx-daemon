@@ -122,7 +122,12 @@ impl App {
         let package_path =
             handle_package(package_url, app_uuid.clone(), host_config.delete_archive).await?;
 
-        let exit_code = deploy_enclave(&package_path, app_name.clone(), mapped_ports.clone())?;
+        let exit_code = deploy_enclave(
+            &package_path,
+            app_name.clone(),
+            mapped_ports.clone(),
+            new_app_req.hratls_pubkey,
+        )?;
 
         if exit_code != 0 {
             // TODO: cleanup unarchive_dir
