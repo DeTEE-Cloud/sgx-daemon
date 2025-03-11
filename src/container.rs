@@ -1,4 +1,5 @@
 use anyhow::{anyhow, Result};
+use detee_shared::sgx::types::brain::Resource;
 use log::info;
 use std::process::Command;
 
@@ -7,6 +8,7 @@ pub fn deploy_enclave(
     container_name_uuid: String,
     port_map: Vec<(u16, u16)>,
     hratls_pubkey: String,
+    app_resource: Resource,
 ) -> Result<i32> {
     let port_maping_string = port_map
         .iter()
@@ -18,10 +20,16 @@ pub fn deploy_enclave(
         "Deploying enclave: {:?} with hratls: {:?}",
         enclave_path, hratls_pubkey
     );
-    // TODO: docker limit resources
+
+    let memory_mb = app_resource.memory_mb;
+    let vcpu = app_resource.vcpu;
+    // TODO: docker limit disk space
+    // let disk_mb = app_resource.disk_mb;
+    // --storage-opt size={disk_mb}m
+
     let docker_deploy_str = format!(
-        r#"docker run -d --name {container_name_uuid} -v {enclave_path}:/enclave_package \
-        --device /dev/sgx/enclave --device /dev/sgx/provision \
+        r#"docker run -d --name {container_name_uuid} --memory={memory_mb}m --cpus={vcpu} \
+        -v {enclave_path}:/enclave_package --device /dev/sgx/enclave --device /dev/sgx/provision \
         {port_maping_string} noormohammedb/occlum-enclave:v1 {hratls_pubkey}"#
     );
 

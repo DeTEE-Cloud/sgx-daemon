@@ -127,6 +127,7 @@ impl App {
             app_name.clone(),
             mapped_ports.clone(),
             new_app_req.hratls_pubkey,
+            new_app_req.resource.clone(),
         )?;
 
         if exit_code != 0 {
