@@ -92,11 +92,28 @@ impl App {
         host_config: &HostConfig,
         host_resource: &mut HostResources,
     ) -> Result<Self> {
+        if new_app_req.price_per_unit < host_config.price {
+            return Err(anyhow!("price is too low"));
+        }
+
+        if host_resource.existing_apps.contains(&new_app_req.uuid) {
+            let content =
+                std::fs::read_to_string(format!("{}{}.yaml", *APP_CONFIG_DIR, &new_app_req.uuid))?;
+            let app: App = serde_yml::from_str(&content)?;
+            return Err(anyhow!("app already exists\n{:?}", app));
+        }
+
         let app_uuid = new_app_req.uuid.clone();
 
         if host_config.max_cores_per_app < new_app_req.resource.vcpu {
             return Err(anyhow!("too many vcpus for app"));
         }
+
+        if host_config.max_memory_mb_per_app < new_app_req.resource.memory_mb {
+            return Err(anyhow!("too much memory for app"));
+        }
+
+        // TODO: revert state if any error
         if host_config.max_vcpu_reservation
             < host_resource
                 .reserved_vcpus

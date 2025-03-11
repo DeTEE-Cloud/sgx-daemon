@@ -30,11 +30,12 @@ pub async fn register_node(config: &crate::HostConfig) -> Result<Vec<AppContract
 
     let req = RegisterAppNodeReq {
         node_pubkey: PUBLIC_KEY.to_string(),
-        operator_pubkey: config.operator_pubkey.clone(),
+        operator_wallet: config.operator_wallet.clone(),
         main_ip: IP_INFO.ip.clone(),
         city: IP_INFO.city.clone(),
         region: IP_INFO.region.clone(),
         country: IP_INFO.country.clone(),
+        price: config.price,
     };
 
     let pubkey = PUBLIC_KEY.clone();
