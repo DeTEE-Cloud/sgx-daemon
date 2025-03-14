@@ -29,8 +29,8 @@ use utils::cleanup_enclave_disk_and_package;
 pub use crate::config::HostConfig;
 pub use crate::data::HostResources;
 
-use global::APP_CONFIG_DIR;
 use global::DAEMON_CONFIG_PATH;
+use global::DEPLOYED_APPS_CONFIG_DIR;
 
 #[derive(Debug)]
 pub struct AppHandler {
@@ -140,7 +140,7 @@ impl AppHandler {
     }
 
     async fn handle_del_app_req(&mut self, uuid: String) -> Result<()> {
-        let app_handle_file_name = format!("{}{}.yaml", *APP_CONFIG_DIR, &uuid);
+        let app_handle_file_name = format!("{}/{}.yaml", *DEPLOYED_APPS_CONFIG_DIR, &uuid);
         let content = std::fs::read_to_string(&app_handle_file_name)?;
         let app_instance: App = serde_yml::from_str(&content)?;
 

@@ -5,37 +5,48 @@ use std::fs::File;
 use std::io::Write;
 use std::sync::LazyLock;
 
-pub const PACKAGE_ARCHIVE_POSTFIX: &str = "-enclave_packager.tar.gz";
+pub const PACKAGE_ARCHIVE_POSTFIX: &str = "-enclave_package.tar.gz";
 pub const PACKAGE_ARCHIVE_DIR_PATH: &str = "./enclave_archives";
 pub const PACKAGE_DIR_PATH: &str = "./enclaves";
 
 pub const APP_NAME_PREFIX: &str = "dtpm";
 
-const DETEE_DIR_ENV_NAME: &str = "DETEE_DIR";
+// const DETEE_DIR_ENV_NAME: &str = "DETEE_DIR";
 
 pub static IP_INFO: LazyLock<IPInfo> =
     LazyLock::new(|| tokio::task::block_in_place(|| get_ip_info().unwrap()));
 
+pub static DAEMON_CONFIG_BASE_DIR: LazyLock<String> =
+    LazyLock::new(|| "/etc/detee/app_daemon".to_string());
+
 pub static USED_RESOURCES_PATH: LazyLock<String> = LazyLock::new(|| {
-    let home = home::home_dir().unwrap().to_string_lossy().into_owned();
-    std::env::var(DETEE_DIR_ENV_NAME)
-        .unwrap_or(format!("{home}/.detee/app_daemon/used_resources.yaml"))
+    // let home = home::home_dir().unwrap().to_string_lossy().into_owned();
+    // std::env::var(DETEE_DIR_ENV_NAME)
+    //     .unwrap_or(format!("{home}/.detee/app_daemon/used_resources.yaml"))
+    let base_dir = DAEMON_CONFIG_BASE_DIR.to_string();
+    format!("{base_dir}/used_resources.yaml")
 });
 
 pub static DAEMON_CONFIG_PATH: LazyLock<String> = LazyLock::new(|| {
-    let home = home::home_dir().unwrap().to_string_lossy().into_owned();
-    std::env::var(DETEE_DIR_ENV_NAME).unwrap_or(format!("{home}/.detee/app_daemon/config.yaml"))
+    // let home = home::home_dir().unwrap().to_string_lossy().into_owned();
+    // std::env::var(DETEE_DIR_ENV_NAME).unwrap_or(format!("{home}/.detee/app_daemon/config.yaml"))
+    let base_dir = DAEMON_CONFIG_BASE_DIR.to_string();
+    format!("{base_dir}/config.yaml")
 });
 
-pub static APP_CONFIG_DIR: LazyLock<String> = LazyLock::new(|| {
-    let home = home::home_dir().unwrap().to_string_lossy().into_owned();
-    std::env::var(DETEE_DIR_ENV_NAME).unwrap_or(format!("{home}/.detee/app_daemon/deployed_apps/"))
+pub static DEPLOYED_APPS_CONFIG_DIR: LazyLock<String> = LazyLock::new(|| {
+    // let home = home::home_dir().unwrap().to_string_lossy().into_owned();
+    // std::env::var(DETEE_DIR_ENV_NAME).unwrap_or(format!("{home}/.detee/app_daemon/deployed_apps/"))
+    let base_dir = DAEMON_CONFIG_BASE_DIR.to_string();
+    format!("{base_dir}/deployed_apps")
 });
 
 pub static SECRET_KEY_PATH: LazyLock<String> = LazyLock::new(|| {
-    let home = home::home_dir().unwrap().to_string_lossy().into_owned();
-    std::env::var(DETEE_DIR_ENV_NAME)
-        .unwrap_or(format!("{home}/.detee/app_daemon/node_secret_key.pem"))
+    // let home = home::home_dir().unwrap().to_string_lossy().into_owned();
+    // std::env::var(DETEE_DIR_ENV_NAME)
+    //     .unwrap_or(format!("{home}/.detee/app_daemon/node_secret_key.pem"))
+    let base_dir = DAEMON_CONFIG_BASE_DIR.to_string();
+    format!("{base_dir}/node_secret_key.pem")
 });
 
 pub static PUBLIC_KEY: LazyLock<String> = LazyLock::new(get_public_key);

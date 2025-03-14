@@ -13,8 +13,8 @@ use crate::utils::handle_package;
 use crate::utils::prepare_port_map;
 use crate::HostConfig;
 
-use crate::global::APP_CONFIG_DIR;
 use crate::global::APP_NAME_PREFIX;
+use crate::global::DEPLOYED_APPS_CONFIG_DIR;
 use crate::global::USED_RESOURCES_PATH;
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
@@ -40,7 +40,11 @@ impl HostResources {
     }
 
     pub fn load_from_disk() -> Result<Self> {
-        let content = std::fs::read_to_string(&*USED_RESOURCES_PATH)?;
+        let content = std::fs::read_to_string(&*USED_RESOURCES_PATH).unwrap_or_else(|_| {
+            let host_resource = Self::new();
+            host_resource.save_to_disk().unwrap();
+            serde_yml::to_string(&host_resource).unwrap()
+        });
         let res: Self = serde_yml::from_str(&content)?;
         Ok(res)
     }
@@ -92,13 +96,15 @@ impl App {
         host_config: &HostConfig,
         host_resource: &mut HostResources,
     ) -> Result<Self> {
-        if new_app_req.price_per_unit < host_config.price {
+        if new_app_req.node_unit_price < host_config.price {
             return Err(anyhow!("price is too low"));
         }
 
         if host_resource.existing_apps.contains(&new_app_req.uuid) {
-            let content =
-                std::fs::read_to_string(format!("{}{}.yaml", *APP_CONFIG_DIR, &new_app_req.uuid))?;
+            let content = std::fs::read_to_string(format!(
+                "{}/{}.yaml",
+                *DEPLOYED_APPS_CONFIG_DIR, &new_app_req.uuid
+            ))?;
             let app: App = serde_yml::from_str(&content)?;
             return Err(anyhow!("app already exists\n{:?}", app));
         }
@@ -172,9 +178,9 @@ impl App {
     }
 
     fn write_config(&self) -> Result<()> {
-        std::fs::create_dir_all(&*APP_CONFIG_DIR)?;
+        std::fs::create_dir_all(&*DEPLOYED_APPS_CONFIG_DIR)?;
 
-        let mut file = File::create(format!("{}{}.yaml", *APP_CONFIG_DIR, &self.uuid))?;
+        let mut file = File::create(format!("{}/{}.yaml", *DEPLOYED_APPS_CONFIG_DIR, &self.uuid))?;
         file.write_all(serde_yml::to_string(self)?.as_bytes())?;
         Ok(())
     }
