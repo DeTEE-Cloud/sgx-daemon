@@ -1,6 +1,6 @@
 use anyhow::Result;
-use detee_shared::sgx::pb::brain::brain_app_daemon_client::BrainAppDaemonClient;
-use detee_shared::sgx::pb::brain::{
+use detee_shared::app_proto::brain_app_daemon_client::BrainAppDaemonClient;
+use detee_shared::app_proto::{
     AppContract, BrainMessageApp, DaemonAuth, DaemonMessageApp, RegisterAppNodeReq,
 };
 use tokio::sync::mpsc::Receiver;
@@ -139,7 +139,7 @@ pub async fn send_messages(
 ) -> Result<()> {
     let rx_stream = ReceiverStream::new(rx);
     tx.send(DaemonMessageApp {
-        msg: Some(detee_shared::sgx::pb::brain::daemon_message_app::Msg::Auth(
+        msg: Some(detee_shared::app_proto::daemon_message_app::Msg::Auth(
             sign_stream_auth(contracts)?,
         )),
     })

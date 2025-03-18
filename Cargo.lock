@@ -411,7 +411,7 @@ dependencies = [
 [[package]]
 name = "detee-shared"
 version = "0.1.0"
-source = "git+ssh://git@gitea.detee.cloud/testnet/proto?branch=main#099f0a0488bce8e59c9c9e9a5e9b1f24998f1633"
+source = "git+ssh://git@gitea.detee.cloud/testnet/proto?branch=main#cf0c9a2c0d2edf9254f25c6faa7494afcfa00d64"
 dependencies = [
  "base64",
  "prost",

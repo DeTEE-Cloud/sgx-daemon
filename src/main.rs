@@ -8,13 +8,10 @@ pub mod utils;
 use anyhow::anyhow;
 use anyhow::Result;
 use data::App;
-use detee_shared::sgx::pb::brain::brain_message_app;
-use detee_shared::sgx::pb::brain::AppContract;
-use detee_shared::sgx::pb::brain::AppNodeResources;
-use detee_shared::sgx::pb::brain::BrainMessageApp;
-use detee_shared::sgx::pb::brain::DaemonMessageApp;
-use detee_shared::sgx::pb::brain::MappedPort;
-use detee_shared::sgx::pb::brain::NewAppRes;
+use detee_shared::app_proto::{
+    brain_message_app, AppContract, AppNodeResources, BrainMessageApp, DaemonMessageApp,
+    MappedPort, NewAppRes,
+};
 use detee_shared::sgx::types::brain::AppDeployConfig;
 use global::PUBLIC_KEY;
 use log::info;
