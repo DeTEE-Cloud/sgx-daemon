@@ -191,7 +191,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if std::env::var("DAEMON_AUTO_UPGRADE") != Ok("OFF".to_string()) {
             // This upgrade procedure will get replaced in prod. We need this for the testnet.
             if let Err(e) = download_and_replace_binary() {
-                log::error!("Failed to upgrade detee-snp-daemon to newer version: {e}");
+                log::error!("Failed to upgrade detee-sgx-daemon to newer version: {e}");
             }
         }
 
