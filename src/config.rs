@@ -1,9 +1,10 @@
 use anyhow::Result;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+use std::ops::Range;
 
 use crate::global::IP_INFO;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct HostConfig {
     pub brain_url: String,
     #[serde(default = "retrieve_node_ip")]
@@ -18,18 +19,33 @@ pub struct HostConfig {
     // price per unit per minute
     pub price: u64,
 
-    #[serde(default = "default_reserved_no_of_port")]
-    pub reserved_no_of_port: u32,
+    #[serde(with = "range_format")]
+    pub public_port_range: Range<u16>,
 
     pub delete_archive: bool,
 }
 
-fn default_reserved_no_of_port() -> u32 {
-    16
-}
-
 fn retrieve_node_ip() -> String {
     IP_INFO.ip.clone()
+}
+
+mod range_format {
+    use serde::{Deserialize, Deserializer, Serialize};
+    use std::ops::Range;
+
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<Range<u16>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let range_repr = RangeRepr::deserialize(deserializer)?;
+        Ok(range_repr.start..range_repr.end)
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct RangeRepr {
+        start: u16,
+        end: u16,
+    }
 }
 
 impl HostConfig {

@@ -158,10 +158,9 @@ impl AppHandler {
         let host_resource = self.host_resource.clone();
 
         let node_pubkey = PUBLIC_KEY.to_string();
-        let avail_no_of_port = 65535
-            - (1024
-                + host_config.reserved_no_of_port
-                + host_resource.reserved_host_ports.len() as u32);
+        let avail_no_of_port =
+            (host_config.public_port_range.len() - host_resource.reserved_host_ports.len()) as u32;
+
         let avail_vcpus = host_config.max_vcpu_reservation - host_resource.reserved_vcpus;
         let avail_memory_mb = host_config.max_mem_reservation_mb - host_resource.reserved_memory_mb;
         let avail_storage_mb = host_config.max_disk_reservation_mb - host_resource.reserved_disk_mb;

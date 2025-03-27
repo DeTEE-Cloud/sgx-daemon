@@ -1,6 +1,5 @@
 use anyhow::{anyhow, Result};
 use flate2::read::GzDecoder;
-use rand::Rng;
 use reqwest::Client;
 use std::io::BufReader;
 use std::path::Path;
@@ -78,32 +77,7 @@ pub async fn download_file(url: &str, file_path: &Path) -> Result<(), Box<dyn st
     Ok(())
 }
 
-pub async fn prepare_port_map(mut publishing_ports: Vec<u32>) -> Vec<(u16, u16)> {
-    publishing_ports.insert(0, 34500);
-    let mut maped_ports = vec![];
-    for port in publishing_ports {
-        if is_port_available(port as u16).await {
-            maped_ports.push((port as u16, port as u16));
-        } else {
-            let host_port = get_random_available_port().await.unwrap();
-            maped_ports.push((host_port, port as u16));
-        }
-    }
-    maped_ports
-}
-
-pub async fn get_random_available_port() -> Option<u16> {
-    let mut rng = rand::rngs::OsRng;
-    for _ in 0..1000 {
-        let port = rng.gen_range(15000..45000);
-        if is_port_available(port).await {
-            return Some(port);
-        }
-    }
-    None
-}
-
-async fn is_port_available(port: u16) -> bool {
+pub async fn is_port_available(port: u16) -> bool {
     TcpListener::bind(&format!("127.0.0.1:{}", port))
         .await
         .is_ok()

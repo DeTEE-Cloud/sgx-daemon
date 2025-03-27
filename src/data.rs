@@ -1,16 +1,16 @@
 use anyhow::{anyhow, Result};
 use detee_shared::sgx::types::brain::AppDeployConfig;
 use detee_shared::sgx::types::brain::Resource as ResourceConfig;
+use rand::Rng;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::Write;
 
-use serde::{Deserialize, Serialize};
-
 use crate::container::delete_enclave;
 use crate::container::deploy_enclave;
 use crate::utils::handle_package;
-use crate::utils::prepare_port_map;
+use crate::utils::is_port_available;
 use crate::HostConfig;
 
 use crate::global::APP_NAME_PREFIX;
@@ -77,6 +77,36 @@ impl HostResources {
 
         self.save_to_disk()
     }
+    async fn prepare_port_map(
+        &self,
+        mut publishing_ports: Vec<u32>,
+        host_config: &HostConfig,
+    ) -> Vec<(u16, u16)> {
+        publishing_ports.insert(0, 34500);
+
+        let mut host_ports = vec![];
+
+        for _ in 0..publishing_ports.len() {
+            for _ in 0..10 {
+                let port = rand::rngs::OsRng.gen_range(host_config.public_port_range.clone());
+                if !self.reserved_host_ports.contains(&{ port }) && is_port_available(port).await {
+                    host_ports.push(port);
+                    break;
+                }
+            }
+        }
+
+        if host_ports.len() < publishing_ports.len() {
+            return vec![];
+        }
+
+        host_ports.sort();
+
+        host_ports
+            .into_iter()
+            .zip(publishing_ports.into_iter().map(|f| f as u16))
+            .collect::<Vec<(u16, u16)>>()
+    }
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -139,7 +169,12 @@ impl App {
         }
 
         let package_url = new_app_req.package_url.clone();
-        let mapped_ports = prepare_port_map(new_app_req.resource.port.clone()).await;
+        let mapped_ports = host_resource
+            .prepare_port_map(new_app_req.resource.port.clone(), host_config)
+            .await;
+        if mapped_ports.is_empty() {
+            return Err(anyhow!("not enough ports available"));
+        }
         let app_name = format!("{APP_NAME_PREFIX}-{app_uuid}");
 
         let package_path =
