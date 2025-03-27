@@ -112,10 +112,9 @@ impl AppHandler {
 
         match app_result {
             Ok(app) => {
-                // TODO: update host resources to brain
                 self.send_node_resources().await;
 
-                info!("Succesfully started VM {uuid}");
+                info!("Succesfully started App {uuid}");
                 let res = NewAppRes {
                     uuid,
                     status: "success".to_string(),

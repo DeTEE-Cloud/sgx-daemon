@@ -1,9 +1,12 @@
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
+use crate::global::IP_INFO;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HostConfig {
     pub brain_url: String,
+    #[serde(default = "retrieve_node_ip")]
     pub host_ip_address: String,
     pub operator_wallet: String,
     pub max_cores_per_app: u32,
@@ -23,6 +26,10 @@ pub struct HostConfig {
 
 fn default_reserved_no_of_port() -> u32 {
     16
+}
+
+fn retrieve_node_ip() -> String {
+    IP_INFO.ip.clone()
 }
 
 impl HostConfig {

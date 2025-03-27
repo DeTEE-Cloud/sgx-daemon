@@ -31,7 +31,7 @@ pub async fn register_node(config: &crate::HostConfig) -> Result<Vec<AppContract
     let req = RegisterAppNodeReq {
         node_pubkey: PUBLIC_KEY.to_string(),
         operator_wallet: config.operator_wallet.clone(),
-        main_ip: IP_INFO.ip.clone(),
+        main_ip: config.host_ip_address.clone(),
         city: IP_INFO.city.clone(),
         region: IP_INFO.region.clone(),
         country: IP_INFO.country.clone(),
