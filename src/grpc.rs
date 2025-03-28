@@ -9,22 +9,41 @@ use tokio::task::JoinSet;
 use tokio_stream::wrappers::ReceiverStream;
 use tokio_stream::StreamExt;
 use tonic::metadata::AsciiMetadataValue;
-use tonic::transport::Channel;
+use tonic::transport::{Certificate, Channel, ClientTlsConfig};
 use tonic::Request;
 
-use crate::global::IP_INFO;
-use crate::global::PUBLIC_KEY;
+use crate::global::{IP_INFO, PUBLIC_KEY, BRAIN_STAGING, BRAIN_TESTING, DETEE_ROOT_CA};
 
 pub struct ConnectionData {
-    pub brain_url: String,
+    pub network: String,
     pub brain_msg_tx: Sender<BrainMessageApp>,
     pub daemon_msg_rx: Receiver<DaemonMessageApp>,
     pub daemon_msg_tx: Sender<DaemonMessageApp>,
     pub app_contracts_uuid: Vec<String>,
 }
 
+async fn client(network: &str) -> Result<BrainAppDaemonClient<Channel>> {
+    let (brain_url, brain_san) = match network {
+        "staging" => BRAIN_STAGING,
+        "testnet" => BRAIN_TESTING,
+        _ => {
+            return Err(anyhow::anyhow!(
+                "The only networks currently supported are staging and testnet."
+            ))
+        }
+    };
+    let pem = std::fs::read_to_string(DETEE_ROOT_CA)?;
+    let ca = Certificate::from_pem(pem);
+
+    let tls = ClientTlsConfig::new().ca_certificate(ca).domain_name(brain_san);
+
+    let channel = Channel::from_shared(brain_url.to_string())?.tls_config(tls)?.connect().await?;
+
+    Ok(BrainAppDaemonClient::new(channel))
+}
+
 pub async fn register_node(config: &crate::HostConfig) -> Result<Vec<AppContract>> {
-    let mut client = BrainAppDaemonClient::connect(config.brain_url.clone()).await?;
+    let mut client = client(&config.network).await?;
 
     log::debug!("registering node with brain");
 
@@ -71,7 +90,7 @@ pub async fn register_node(config: &crate::HostConfig) -> Result<Vec<AppContract
 }
 
 pub async fn connect_and_run(conn_data: ConnectionData) -> Result<()> {
-    let client = BrainAppDaemonClient::connect(conn_data.brain_url).await?;
+    let client = client(&conn_data.network).await?;
 
     let mut streaming_tasks = JoinSet::new();
 

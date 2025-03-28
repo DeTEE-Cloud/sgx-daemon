@@ -21,6 +21,7 @@ wget -q --show-progress -O /usr/local/bin/detee-sgx-daemon https://registry.dete
 wget -q --show-progress -O /etc/systemd/system/detee-sgx-daemon.service https://registry.detee.ltd/sgx/daemon/detee-sgx-daemon.service
 wget -q --show-progress -O /etc/detee/app_daemon/sample_config.yaml https://registry.detee.ltd/sgx/daemon/sample_config.yaml
 chmod +x /usr/local/bin/detee-sgx-daemon
+wget -q --show-progress -O /etc/detee/root_ca.pem https://registry.detee.ltd/root_ca.pem
 
 echo "Take a look at /etc/detee/app_daemon/sample_config.yaml"
 echo "Modify config based on your setup and save it to /etc/detee/app_daemon/config.yaml"

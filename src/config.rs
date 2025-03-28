@@ -6,7 +6,7 @@ use crate::global::IP_INFO;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct HostConfig {
-    pub brain_url: String,
+    pub network: String,
     #[serde(default = "retrieve_node_ip")]
     pub host_ip_address: String,
     pub operator_wallet: String,
