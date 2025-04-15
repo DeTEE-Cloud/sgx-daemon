@@ -186,18 +186,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     log::info!("Detee daemon running");
 
     loop {
-        if std::env::var("DAEMON_AUTO_UPGRADE") != Ok("OFF".to_string()) {
-            // This upgrade procedure will get replaced in prod. We need this for the testnet.
-            if let Err(e) = download_and_replace_binary().await {
-                log::error!("Failed to upgrade detee-sgx-daemon to newer version: {e}");
-            }
-        }
-
         let (brain_msg_tx, brain_msg_rx) = tokio::sync::mpsc::channel(6);
         let (daemon_msg_tx, daemon_msg_rx) = tokio::sync::mpsc::channel(6);
 
         let mut app_handler = AppHandler::new(brain_msg_rx, daemon_msg_tx.clone());
         let network = app_handler.host_config.network.clone();
+
+        if std::env::var("DAEMON_AUTO_UPGRADE") != Ok("OFF".to_string()) {
+            // This upgrade procedure will get replaced in prod. We need this for the testnet.
+            if let Err(e) = download_and_replace_binary(&network).await {
+                log::error!("Failed to upgrade detee-sgx-daemon to newer version: {e}");
+            }
+        }
 
         let mut contracts = vec![];
         match grpc::register_node(&app_handler.host_config).await {
@@ -244,12 +244,17 @@ fn set_logging() {
         .init();
 }
 
-async fn download_and_replace_binary() -> Result<()> {
+async fn download_and_replace_binary(network: &str) -> Result<()> {
     use reqwest::get;
     use std::os::unix::fs::PermissionsExt;
     const TMP_DAEMON: &str = "/usr/local/bin/detee/new-daemon";
     const BINARY: &str = "/usr/local/bin/detee-sgx-daemon";
-    let response = get("https://registry.detee.ltd/sgx/daemon/detee-sgx-daemon").await?;
+    let daemon_url = if network == "testnet" {
+        "https://registry.detee.ltd/sgx/daemon/detee-sgx-daemon"
+    } else {
+        "https://registry.detee.ltd/sgx/daemon_staging/detee-sgx-daemon"
+    };
+    let response = get(daemon_url).await?;
     if !response.status().is_success() {
         return Err(anyhow!("Failed to download file: {}", response.status()));
     }
