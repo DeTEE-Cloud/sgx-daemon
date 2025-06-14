@@ -1,4 +1,7 @@
 #!/bin/bash
+
+# SPDX-License-Identifier: Apache-2.0
+
 set -e
 
 if ! lscpu | grep -qi "sgx"; then
