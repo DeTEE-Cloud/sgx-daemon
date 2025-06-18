@@ -11,9 +11,9 @@ use std::sync::LazyLock;
 
 pub const DETEE_ROOT_CA: &str = "/etc/detee/root_ca.pem";
 pub(crate) const BRAIN_STAGING_URLS: [&str; 3] = [
-    "https://184.107.169.199:49092",
-    "https://149.22.95.1:47855",
-    "https://149.36.48.99:48843",
+    "https://156.146.63.216:31337",
+    "https://156.146.63.216:31337",
+    "https://156.146.63.216:31337",
 ];
 pub(crate) const BRAIN_TESTING_URLS: [&str; 3] = [
     "https://184.107.169.199:45223",
