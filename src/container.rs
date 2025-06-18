@@ -24,13 +24,13 @@ pub fn deploy_enclave(
     );
 
     let memory_mb = app_resource.memory_mb;
-    let vcpu = app_resource.vcpu;
+    let vcpus = app_resource.vcpus;
     // TODO: docker limit disk space
     // let disk_mb = app_resource.disk_mb;
     // --storage-opt size={disk_mb}m
 
     let docker_deploy_str = format!(
-        "docker run -d --restart unless-stopped --name {container_name_uuid} --memory={memory_mb}m --cpus={vcpu} \
+        "docker run -d --restart unless-stopped --name {container_name_uuid} --memory={memory_mb}m --cpus={vcpus} \
         -v {enclave_path}:/enclave_package --device /dev/sgx/enclave --device /dev/sgx/provision \
         {port_maping_string} noormohammedb/occlum-enclave:v1 {hratls_pubkey}"
     );

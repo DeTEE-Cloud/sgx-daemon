@@ -3,7 +3,7 @@
 use anyhow::Result;
 use detee_shared::app_proto::brain_app_daemon_client::BrainAppDaemonClient;
 use detee_shared::app_proto::{
-    AppContract, BrainMessageApp, DaemonAuth, DaemonMessageApp, RegisterAppNodeReq,
+    BrainMessageApp, DaemonAuth, DaemonMessageApp, DelAppReq, RegisterAppNodeReq,
 };
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::mpsc::Sender;
@@ -14,14 +14,14 @@ use tonic::metadata::AsciiMetadataValue;
 use tonic::transport::{Certificate, Channel, ClientTlsConfig};
 use tonic::Request;
 
-use crate::global::{IP_INFO, PUBLIC_KEY, BRAIN_STAGING, BRAIN_TESTING, DETEE_ROOT_CA};
+use crate::global::{BRAIN_STAGING, BRAIN_TESTING, DETEE_ROOT_CA, IP_INFO, PUBLIC_KEY};
 
 pub struct ConnectionData {
     pub network: String,
     pub brain_msg_tx: Sender<BrainMessageApp>,
     pub daemon_msg_rx: Receiver<DaemonMessageApp>,
     pub daemon_msg_tx: Sender<DaemonMessageApp>,
-    pub app_contracts_uuid: Vec<String>,
+    pub del_apps_uuid: Vec<String>,
 }
 
 async fn client(network: &str) -> Result<BrainAppDaemonClient<Channel>> {
@@ -34,17 +34,23 @@ async fn client(network: &str) -> Result<BrainAppDaemonClient<Channel>> {
             ))
         }
     };
+    log::info!("brain_url: {brain_url}, brain_san: {brain_san}");
     let pem = std::fs::read_to_string(DETEE_ROOT_CA)?;
     let ca = Certificate::from_pem(pem);
 
-    let tls = ClientTlsConfig::new().ca_certificate(ca).domain_name(brain_san);
+    let tls = ClientTlsConfig::new()
+        .ca_certificate(ca)
+        .domain_name(brain_san);
 
-    let channel = Channel::from_shared(brain_url.to_string())?.tls_config(tls)?.connect().await?;
+    let channel = Channel::from_shared(brain_url.to_string())?
+        .tls_config(tls)?
+        .connect()
+        .await?;
 
     Ok(BrainAppDaemonClient::new(channel))
 }
 
-pub async fn register_node(config: &crate::HostConfig) -> Result<Vec<AppContract>> {
+pub async fn register_node(config: &crate::HostConfig) -> Result<Vec<DelAppReq>> {
     let mut client = client(&config.network).await?;
 
     log::debug!("registering node with brain");
@@ -70,13 +76,13 @@ pub async fn register_node(config: &crate::HostConfig) -> Result<Vec<AppContract
     req.metadata_mut().insert("pubkey", pubkey);
     req.metadata_mut().insert("request-signature", signature);
 
-    let mut container_contracts = vec![];
+    let mut del_app_reqs = vec![];
 
     let mut grpc_stream = client.register_app_node(req).await?.into_inner();
     while let Some(stream_update) = grpc_stream.next().await {
         match stream_update {
-            Ok(contract) => {
-                container_contracts.push(contract);
+            Ok(del_app_req) => {
+                del_app_reqs.push(del_app_req);
             }
             Err(e) => {
                 println!("Brain disconnected from register_node: {e}");
@@ -85,10 +91,10 @@ pub async fn register_node(config: &crate::HostConfig) -> Result<Vec<AppContract
     }
     log::info!(
         "Brain registration succcessful, with contract count: {}",
-        container_contracts.len()
+        del_app_reqs.len()
     );
 
-    Ok(container_contracts)
+    Ok(del_app_reqs)
 }
 
 pub async fn connect_and_run(conn_data: ConnectionData) -> Result<()> {
@@ -98,12 +104,12 @@ pub async fn connect_and_run(conn_data: ConnectionData) -> Result<()> {
 
     streaming_tasks.spawn(receive_messages(
         client.clone(),
-        conn_data.app_contracts_uuid.clone(),
+        conn_data.del_apps_uuid.clone(),
         conn_data.brain_msg_tx,
     ));
     streaming_tasks.spawn(send_messages(
         client.clone(),
-        conn_data.app_contracts_uuid.clone(),
+        conn_data.del_apps_uuid.clone(),
         conn_data.daemon_msg_rx,
         conn_data.daemon_msg_tx,
     ));
@@ -128,12 +134,12 @@ fn sign_stream_auth(contracts: Vec<String>) -> Result<DaemonAuth> {
 
 pub async fn receive_messages(
     mut client: BrainAppDaemonClient<Channel>,
-    contracts: Vec<String>,
+    del_apps_uuid: Vec<String>,
     tx: Sender<BrainMessageApp>,
 ) -> Result<()> {
     log::debug!("starting to listen for messages from brain");
     let mut grpc_stream = client
-        .brain_messages(sign_stream_auth(contracts)?)
+        .brain_messages(sign_stream_auth(del_apps_uuid)?)
         .await?
         .into_inner();
 
@@ -154,14 +160,14 @@ pub async fn receive_messages(
 
 pub async fn send_messages(
     mut client: BrainAppDaemonClient<Channel>,
-    contracts: Vec<String>,
+    del_apps_uuid: Vec<String>,
     rx: Receiver<DaemonMessageApp>,
     tx: Sender<DaemonMessageApp>,
 ) -> Result<()> {
     let rx_stream = ReceiverStream::new(rx);
     tx.send(DaemonMessageApp {
         msg: Some(detee_shared::app_proto::daemon_message_app::Msg::Auth(
-            sign_stream_auth(contracts)?,
+            sign_stream_auth(del_apps_uuid)?,
         )),
     })
     .await?;

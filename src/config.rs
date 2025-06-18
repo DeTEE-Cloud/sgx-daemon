@@ -16,7 +16,7 @@ pub struct HostConfig {
     pub max_memory_mb_per_app: u32,
     pub max_vcpu_reservation: u32,
     pub max_mem_reservation_mb: u32,
-    pub max_disk_reservation_mb: u32,
+    pub max_disk_reservation_gb: u32,
     pub max_ports_per_app: u32,
     // price per unit per minute
     pub price: u64,

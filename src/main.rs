@@ -11,14 +11,13 @@ use anyhow::anyhow;
 use anyhow::Result;
 use data::App;
 use detee_shared::app_proto::{
-    brain_message_app, AppContract, AppNodeResources, BrainMessageApp, DaemonMessageApp,
-    MappedPort, NewAppRes,
+    brain_message_app, AppNodeResources, BrainMessageApp, DaemonMessageApp, NewAppRes,
 };
+use detee_shared::common_proto::MappedPort;
 use detee_shared::sgx::types::brain::AppDeployConfig;
 use global::PUBLIC_KEY;
 use log::info;
 use log::warn;
-use std::collections::HashSet;
 use std::fs::File;
 use std::path::Path;
 use std::time::Duration;
@@ -68,19 +67,13 @@ impl AppHandler {
         }
     }
 
-    async fn handle_contracts(&mut self, contracts: Vec<AppContract>) {
+    async fn handle_contracts(&mut self, del_apps_uuid: Vec<String>) {
         let apps_in_host = self.host_resource.existing_apps.clone();
-        let apps_in_brain: HashSet<String> = contracts
-            .iter()
-            .map(|contact| contact.uuid.clone())
-            .collect();
-
-        let deleted_apps: HashSet<String> =
-            apps_in_host.difference(&apps_in_brain).cloned().collect();
-
-        for uuid in deleted_apps {
-            if let Err(e) = self.handle_del_app_req(uuid.clone()).await {
-                log::error!("Failed to delete app: {e}");
+        for del_app_uuid in del_apps_uuid {
+            if apps_in_host.contains(&del_app_uuid) {
+                if let Err(e) = self.handle_del_app_req(del_app_uuid.clone()).await {
+                    log::error!("Failed to delete app: {e}");
+                }
             }
         }
     }
@@ -119,7 +112,6 @@ impl AppHandler {
                 info!("Succesfully started App {uuid}");
                 let res = NewAppRes {
                     uuid,
-                    status: "success".to_string(),
                     error: "".to_string(),
                     mapped_ports: app.mapped_ports.into_iter().map(MappedPort::from).collect(),
                     ip_address: self.host_config.host_ip_address.clone(),
@@ -129,7 +121,6 @@ impl AppHandler {
             Err(e) => {
                 let res = NewAppRes {
                     uuid,
-                    status: "failed".to_string(),
                     error: e.to_string(),
                     ..Default::default()
                 };
@@ -165,7 +156,7 @@ impl AppHandler {
 
         let avail_vcpus = host_config.max_vcpu_reservation - host_resource.reserved_vcpus;
         let avail_memory_mb = host_config.max_mem_reservation_mb - host_resource.reserved_memory_mb;
-        let avail_storage_mb = host_config.max_disk_reservation_mb - host_resource.reserved_disk_mb;
+        let avail_storage_gb = host_config.max_disk_reservation_gb - host_resource.reserved_disk_gb;
         let max_ports_per_app = host_config.max_ports_per_app;
 
         let resource_update = AppNodeResources {
@@ -173,7 +164,7 @@ impl AppHandler {
             avail_no_of_port,
             avail_vcpus,
             avail_memory_mb,
-            avail_storage_mb,
+            avail_storage_gb,
             max_ports_per_app,
         };
 
@@ -201,11 +192,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
 
-        let mut contracts = vec![];
+        let mut del_apps_uuid = vec![];
         match grpc::register_node(&app_handler.host_config).await {
-            Ok(app_contracts) => {
-                contracts.append(&mut app_contracts.iter().map(|c| c.uuid.clone()).collect());
-                app_handler.handle_contracts(app_contracts).await
+            Ok(del_app_reqs) => {
+                del_apps_uuid.append(&mut del_app_reqs.iter().map(|c| c.uuid.clone()).collect());
+                app_handler.handle_contracts(del_apps_uuid.clone()).await
             }
 
             Err(e) => log::error!("Failed to connect to brain: {e}"),
@@ -221,7 +212,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             brain_msg_tx,
             daemon_msg_rx,
             daemon_msg_tx,
-            app_contracts_uuid: contracts,
+            del_apps_uuid,
         })
         .await
         {

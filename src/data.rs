@@ -24,7 +24,7 @@ pub struct HostResources {
     pub existing_apps: HashSet<String>,
     pub reserved_vcpus: u32,
     pub reserved_memory_mb: u32,
-    pub reserved_disk_mb: u32,
+    pub reserved_disk_gb: u32,
     pub reserved_host_ports: HashSet<u16>,
 }
 
@@ -53,8 +53,8 @@ impl HostResources {
 
     pub fn reserve_resources(&mut self, app: &App) -> Result<()> {
         self.reserved_memory_mb += app.app_resource.memory_mb;
-        self.reserved_vcpus += app.app_resource.vcpu;
-        self.reserved_disk_mb += app.app_resource.disk_mb;
+        self.reserved_vcpus += app.app_resource.vcpus;
+        self.reserved_disk_gb += app.app_resource.disk_size_gb;
 
         for (port, _) in app.mapped_ports.iter() {
             self.reserved_host_ports.insert(*port);
@@ -66,8 +66,8 @@ impl HostResources {
 
     pub fn un_reserve_resources(&mut self, app: &App) -> Result<()> {
         self.reserved_memory_mb -= app.app_resource.memory_mb;
-        self.reserved_vcpus -= app.app_resource.vcpu;
-        self.reserved_disk_mb -= app.app_resource.disk_mb;
+        self.reserved_vcpus -= app.app_resource.vcpus;
+        self.reserved_disk_gb -= app.app_resource.disk_size_gb;
 
         for (port, _) in app.mapped_ports.iter() {
             self.reserved_host_ports.remove(port);
@@ -143,7 +143,7 @@ impl App {
 
         let app_uuid = new_app_req.uuid.clone();
 
-        if host_config.max_cores_per_app < new_app_req.resource.vcpu {
+        if host_config.max_cores_per_app < new_app_req.resource.vcpus {
             return Err(anyhow!("too many vcpus for app"));
         }
 
@@ -155,7 +155,7 @@ impl App {
         if host_config.max_vcpu_reservation
             < host_resource
                 .reserved_vcpus
-                .saturating_add(new_app_req.resource.vcpu)
+                .saturating_add(new_app_req.resource.vcpus)
         {
             return Err(anyhow!("vcpus not available"));
         }
@@ -166,7 +166,7 @@ impl App {
         {
             return Err(anyhow!("not enough memory available"));
         }
-        if new_app_req.resource.disk_mb < 128 {
+        if new_app_req.resource.disk_size_gb < 1 {
             return Err(anyhow!("disk too small"));
         }
 
